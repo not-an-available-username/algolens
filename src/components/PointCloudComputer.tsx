@@ -297,7 +297,7 @@ export default function PointCloudComputer({ light = false, zoom = false }: { li
 
       ctx.shadowBlur = 8 * P.glow; ctx.fillStyle = P.green
       ctx.font = '700 24px "Space Mono", monospace'
-      ctx.fillText('>>> PHOSPHOR TERMINAL // READY', 130, 520)
+      ctx.fillText('>>> PHOSPHOR TERMINAL // ONLINE', 130, 520)
       if (Math.floor(time / 500) % 2 === 0) { ctx.fillStyle = P.bright; ctx.fillRect(630, 500, 16, 26) }
 
       ctx.shadowBlur = 0

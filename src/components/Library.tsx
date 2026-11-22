@@ -51,7 +51,7 @@ export default function Library({ t, zh, light, powerOn, returnTo, onOpen }: Pro
     if (firstSel.current) {
       firstSel.current = false
       const k = returnTo ? visible.findIndex(m => m.id === returnTo) : -1
-      if (k > 0) { setSel(k); requestAnimationFrame(() => grid.current?.children[k]?.scrollIntoView({ block: 'nearest' })) }
+      if (k >= 0) { setSel(k); window.scrollTo(0, 0); requestAnimationFrame(() => grid.current?.children[k]?.scrollIntoView({ block: 'nearest' })) }
       return
     }
     setSel(0)
@@ -110,7 +110,7 @@ export default function Library({ t, zh, light, powerOn, returnTo, onOpen }: Pro
   }, [])
 
   const current = categories.find(c => c.id === category)!
-  const dir = searching ? `GREP "${query.trim().toUpperCase()}"` : `DIR: /ALGORITHMS/${SHORT[category]}`
+  const dir = searching ? `GREP "${query.trim().toUpperCase()}"` : <>DIR: <span className="path-dir">/ALGORITHMS</span>/{SHORT[category]}</>
   const picked = visible[sel]
 
   return <div className={`crt-frame ${powerOn ? 'power-on' : ''} ${firstBoot ? 'first-boot' : ''} ${inserting ? 'inserting' : ''}`}>

@@ -3,6 +3,7 @@ import { Code2, Plus, Shuffle, Volume2, VolumeX, X } from 'lucide-react'
 import { beep, chime, pitch, readPref, trackIds, unlockAudio, writePref } from './fx'
 import Typewriter from './Typewriter'
 import DotField from './DotField'
+import Practice from './Practice'
 import { generateSteps } from '../algorithms/sorting'
 import type { Algorithm, Step as SortStep } from '../algorithms/sorting'
 import { generateSearchSteps } from '../algorithms/searching'
@@ -18,6 +19,17 @@ type T = (en: string, zh: string) => string
 type AnyStep = { line: number; description: string }
 const DEFAULT_ARRAY = '32, 24, 77, 35, 49, 64, 53, 89, 42'
 const SPEED_MIN = 80, SPEED_MAX = 1200
+function useNarrow() {
+  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 620px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 620px)')
+    const update = () => setNarrow(mq.matches)
+    update()
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [])
+  return narrow
+}
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export default function Visualizer({ mod, t, zh, light, onLibrary }: { mod: ModuleDef; t: T; zh: boolean; light: boolean; onLibrary: () => void }) {
@@ -150,7 +162,7 @@ export default function Visualizer({ mod, t, zh, light, onLibrary }: { mod: Modu
         <div className={`crt-inner ${ejecting ? 'ejecting' : ''}`}>
           <div className="load-screen" aria-hidden="true"><span>&gt; load {path}</span><i /></div>
           <div className="lib-strip">
-            <div><span className="pulse-dot" /><b>RUN: {path.toUpperCase()}</b><span className="sep">|</span><span>{t('STEP', '步驟')} <em>{step + 1}</em>/{steps.length}</span><span className="sep hide-sm">|</span><span className="hide-sm">{counters.labels[0]} <em>{cA}</em></span><span className="sep hide-sm">|</span><span className="hide-sm">{counters.labels[1]} <em>{cB}</em></span></div>
+            <div><span className="pulse-dot" /><b>RUN: <span className="path-dir">/ALGORITHMS/{mod.category.toUpperCase()}/</span>{mod.id.toUpperCase()}.VIS</b><span className="sep">|</span><span>{t('STEP', '步驟')} <em>{step + 1}</em>/{steps.length}</span><span className="sep hide-sm">|</span><span className="hide-sm">{counters.labels[0]} <em>{cA}</em></span><span className="sep hide-sm">|</span><span className="hide-sm">{counters.labels[1]} <em>{cB}</em></span></div>
             <div className="hide-sm"><span>STATUS: <b>{status}</b></span></div>
           </div>
 
@@ -219,6 +231,7 @@ export default function Visualizer({ mod, t, zh, light, onLibrary }: { mod: Modu
                 </section>
               </div>
             </div>
+            <Practice id={mod.id} t={t} />
           </div>
 
           <div className="lib-strip lib-strip-bottom">
@@ -289,7 +302,7 @@ function TapeDeck({ t, step, total, playing, speed, onPlay, onPrev, onNext, onRe
 function Knob({ t, value, onChange }: { t: T; value: number; onChange: (ms: number) => void }) {
   const norm = (SPEED_MAX - value) / (SPEED_MAX - SPEED_MIN)
   const set = (n: number) => onChange(Math.round(SPEED_MAX - Math.max(0, Math.min(1, n)) * (SPEED_MAX - SPEED_MIN)))
-  const drag = useRef<{ y: number; n: number } | null>(null)
+  const drag = useRef<{ x: number; y: number; n: number } | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const normRef = useRef(norm)
   normRef.current = norm
@@ -304,8 +317,8 @@ function Knob({ t, value, onChange }: { t: T; value: number; onChange: (ms: numb
   return <div className="knob-wrap">
     <div ref={ref} className="knob" role="slider" tabIndex={0} aria-label={t('Speed', '速度')} aria-valuemin={1} aria-valuemax={10} aria-valuenow={level}
       style={{ ['--a' as string]: `${-135 + norm * 270}deg` }}
-      onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, n: norm } }}
-      onPointerMove={e => { if (drag.current) set(drag.current.n + (drag.current.y - e.clientY) / 140) }}
+      onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, n: norm } }}
+      onPointerMove={e => { if (drag.current) set(drag.current.n + (drag.current.y - e.clientY + e.clientX - drag.current.x) / 140) }}
       onPointerUp={() => { drag.current = null }} onPointerCancel={() => { drag.current = null }}
       onKeyDown={e => {
         if (['ArrowUp', 'ArrowRight'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); set(norm + .1) }
@@ -423,6 +436,7 @@ function RunReport({ mod, steps, counters, playMs, t, graph, n, onClose }: { mod
     <div className="rr-row"><span>{counters.labels[1]}</span><b>{b}</b></div>
     <div className="rr-row"><span>{t('PLAY TIME', '播放時間')}</span><b>{time}</b></div>
     <p className="rr-why">&gt; {whyNote(mod, { n, a, b, steps: steps.length, graph, last }, t)}</p>
+    <button className="rr-practice" onClick={() => document.getElementById('practice')?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' })}>{t('PRACTICE PROBLEMS', '練習題')} ↓</button>
   </div>
 }
 
@@ -487,7 +501,7 @@ function Bars({ array, cls, above = {}, below = {}, marks = {}, lanes = false, i
     <div className="bar-chart" ref={chartRef}>{array.map((v, i) => <div className="bar-column" key={ids ? i : `${i}-${v}`} style={{ ['--i' as string]: i }}>
       <div className="tag-slot">{above[i] && <span className={`ptr-tag ${above[i].tone ?? ''} ${above[i - 1] && !above[i - 1].lift ? 'lift' : ''}`}>[ {above[i].text} ]<b>▼</b></span>}</div>
       <div className="bar-well"><div className={`bar ${cls(i)}`} style={{ height: `${Math.max(4, Math.abs(v) / max * 86)}%`, ['--h' as string]: Math.max(4, Math.abs(v) / max * 86) }}><span>{v}</span></div></div>
-      <small className={marks[i] ? 'idx marked' : 'idx'}>[{i}]{marks[i] ?? ''}</small>
+      <small className={marks[i] ? 'idx marked' : 'idx'}><span className="idx-x">[</span>{i}<span className="idx-x">]{marks[i] ?? ''}</span></small>
       <div className="tag-slot below">{below[i] && <span className={`ptr-tag ${below[i].tone ?? ''} ${below[i - 1] ? 'lift' : ''}`}><b>▲</b>[ {below[i].text} ]</span>}</div>
     </div>)}</div>
   </div>
@@ -555,14 +569,20 @@ function GraphView({ s, t, algo, graph, onMove }: { s: GraphStep; t: T; algo: Gr
   const [drag, setDrag] = useState<string | null>(null)
   const dragRef = useRef<string | null>(null)
   const startDrag = (id: string | null) => { dragRef.current = id; setDrag(id) }
-  const pos = Object.fromEntries(graph.nodes.map(n => [n.id, n]))
+  const narrow = useNarrow()
+  // Node positions are always stored in the wide 30..650 space; phones only display them squeezed into 28..332.
+  const squeeze = 304 / 620
+  const half = narrow ? 18 : 22
+  const nodes = narrow ? graph.nodes.map(n => ({ ...n, x: 28 + (n.x - 30) * squeeze })) : graph.nodes
+  const pos = Object.fromEntries(nodes.map(n => [n.id, n]))
   const same = (e: [string, string] | null, a: string, b: string) => !!e && ((e[0] === a && e[1] === b) || (e[0] === b && e[1] === a))
   const frontierName = algo === 'bfs' ? t('QUEUE', '佇列') : algo === 'dfs' ? t('STACK', '堆疊') : t('PQ', '優先佇列')
   const toSvg = (e: React.PointerEvent) => {
     const svg = svgRef.current!
     const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY
     const p = pt.matrixTransform(svg.getScreenCTM()!.inverse())
-    return { x: Math.round(Math.max(30, Math.min(650, p.x))), y: Math.round(Math.max(50, Math.min(300, p.y))) }
+    const x = narrow ? 30 + (p.x - 28) / squeeze : p.x
+    return { x: Math.round(Math.max(30, Math.min(650, x))), y: Math.round(Math.max(50, Math.min(300, p.y - 10))) }
   }
   const cur = s.current ? pos[s.current] : null
   return <>
@@ -570,7 +590,7 @@ function GraphView({ s, t, algo, graph, onMove }: { s: GraphStep; t: T; algo: Gr
     <InfoStrip label={`${frontierName}:`} value={`[${s.frontier.join(', ')}]`}
       legend={[{ cls: 'sw-default', label: t('Unseen', '未探索') }, { cls: 'sw-frontier', label: frontierName }, { cls: 'sw-swap', label: t('Current', '目前') }, { cls: 'sw-sorted', label: algo === 'dijkstra' ? t('Settled', '已確定') : t('Visited', '已走訪') }]} />
     <div className="graph-wrap">
-      <svg ref={svgRef} viewBox="0 0 680 340" className={`graph-svg ${drag ? 'dragging' : ''}`}
+      <svg ref={svgRef} viewBox={narrow ? '0 -16 360 360' : '0 0 680 340'} className={`graph-svg ${drag ? 'dragging' : ''}`}
         onPointerMove={e => { if (dragRef.current) onMove(dragRef.current, toSvg(e)) }} onPointerUp={() => startDrag(null)} onPointerCancel={() => startDrag(null)}>
         <defs>
           <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="3" className="hatch-line" /></pattern>
@@ -583,11 +603,12 @@ function GraphView({ s, t, algo, graph, onMove }: { s: GraphStep; t: T; algo: Gr
             const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2
             return <g key={e.a + '-' + e.b} className={cls}><line x1={A.x} y1={A.y} x2={B.x} y2={B.y} />{algo === 'dijkstra' && <><rect className="w-box" x={mx - 12} y={my - 11} width={24} height={20} /><text x={mx} y={my + 5} textAnchor="middle">{e.w}</text></>}</g>
           })}
-          {graph.nodes.map(n => {
+          {nodes.map(n => {
             const cls = s.current === n.id ? 'node node-current' : s.visited.includes(n.id) ? 'node node-visited' : s.frontier.includes(n.id) ? 'node node-frontier' : 'node'
             const d = s.dist?.[n.id]
             return <g key={n.id} className={cls} onPointerDown={e => { e.preventDefault(); svgRef.current?.setPointerCapture(e.pointerId); startDrag(n.id) }}>
-              <rect className="node-box" x={n.x - 22} y={n.y - 22} width={44} height={44} />
+              {narrow && <rect className="node-hit" x={n.x - 31} y={n.y - 31} width={62} height={62} />}
+              <rect className="node-box" x={n.x - half} y={n.y - half} width={half * 2} height={half * 2} />
               <rect className="node-hatch" x={n.x - 21} y={n.y + 6} width={42} height={15} fill="url(#hatch)" />
               <text x={n.x} y={n.y + 4} textAnchor="middle">{n.id}</text>
               {s.dist && <text className="node-dist" x={n.x} y={n.y + 42} textAnchor="middle">d={d === undefined || d === Infinity ? '∞' : d}</text>}
@@ -604,11 +625,20 @@ function GraphView({ s, t, algo, graph, onMove }: { s: GraphStep; t: T; algo: Gr
 function DPView({ s, t }: { s: DPStep; t: T }) {
   const isDep = (r: number, c: number) => s.deps.some(([a, b]) => a === r && b === c)
   const filled = s.table.flat().filter(v => v !== null).length, total = s.table.flat().length
+  const wrapRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current, cell = wrap?.querySelector<HTMLElement>('.cell-active')
+    if (!wrap || !cell || wrap.scrollWidth <= wrap.clientWidth) return
+    const w = wrap.getBoundingClientRect(), c = cell.getBoundingClientRect()
+    const rowHead = wrap.querySelector('tbody th')?.getBoundingClientRect().width ?? 0
+    if (c.right > w.right) wrap.scrollLeft += c.right - w.right + 8
+    else if (c.left < w.left + rowHead) wrap.scrollLeft -= w.left + rowHead - c.left + 8
+  }, [s])
   return <>
     <div className="panel-heading"><span><Typewriter text={t('EXECUTION VISUALIZATION', '執行視覺化')} speed={22} holdCursor={900} /></span><span className="panel-tag">{t('TABLE', '表格')} / {s.table.length} × {s.table[0]?.length ?? 0}</span></div>
     <InfoStrip label={t('ACTIVE CELL:', '目前格：')} value={s.active ? `[r: ${s.active[0]} · c: ${s.active[1]}]  ${filled}/${total}` : `[ — ]  ${filled}/${total}`}
       legend={[{ cls: 'sw-dim', label: t('Empty', '未計算') }, { cls: 'sw-default', label: t('Filled', '已計算') }, { cls: 'sw-compare', label: t('Depends on', '依賴') }, { cls: 'sw-swap', label: t('Current', '目前') }]} />
-    <div className="dp-wrap">
+    <div className="dp-wrap" ref={wrapRef}>
       <table className="dp-table">
         <thead><tr><th />{s.colLabels.map((c, i) => <th key={i} className={s.active?.[1] === i ? 'axis-on' : ''}>{c}</th>)}</tr></thead>
         <tbody>{s.table.map((row, r) => <tr key={r}><th className={s.active?.[0] === r ? 'axis-on' : ''}>{s.rowLabels[r]}</th>{row.map((v, c) => {

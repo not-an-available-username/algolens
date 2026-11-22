@@ -15,9 +15,11 @@ export default function DotField({ light }: { light: boolean }) {
     type P = { x: number; y: number; vx: number; vy: number; ox: number; oy: number; s: number; a: number }
     let pts: P[] = []
     const fit = () => {
+      const oldW = w, oldH = h
       w = canvas.clientWidth; h = canvas.clientHeight
       dpr = Math.min(devicePixelRatio || 1, 2)
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr)
+      if (pts.length && w === oldW && Math.abs(h - oldH) < 300) return
       const n = Math.round(Math.min(260, w * h / 5200))
       pts = Array.from({ length: n }, () => ({
         x: Math.random() * w, y: Math.random() * h,
