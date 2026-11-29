@@ -5,7 +5,6 @@ import Typewriter from './Typewriter'
 import DotField from './DotField'
 import Practice from './Practice'
 import HoodPanel from './HoodPanel'
-import Tour from './Tour'
 import { DSInput, DSView } from './StructureView'
 import { STAT_LABELS, generateDSSteps, parseProgram, DEFAULTS as DS_DEFAULTS } from '../structures/ds'
 import type { DSStep, StructId } from '../structures/ds'
@@ -28,7 +27,7 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 const MST = ['kruskal', 'prim']
 const fmtCell = (v: number | null | undefined) => v === null || v === undefined ? '—' : v === Infinity ? '∞' : String(v)
 
-export default function Visualizer({ mod, t, zh, light, onLibrary, onOpen }: { mod: ModuleDef; t: T; zh: boolean; light: boolean; onLibrary: () => void; onOpen?: (id: ModuleId) => void }) {
+export default function Visualizer({ mod, t, zh, light, detailed, onLibrary, onOpen }: { mod: ModuleDef; t: T; zh: boolean; light: boolean; detailed: boolean; onLibrary: () => void; onOpen?: (id: ModuleId) => void }) {
   const [values, setValues] = useState(DEFAULT_ARRAY)
   const [target, setTarget] = useState('53')
   const [start, setStart] = useState('A')
@@ -51,9 +50,7 @@ export default function Visualizer({ mod, t, zh, light, onLibrary, onOpen }: { m
   const [soundOn, setSoundOn] = useState(() => readPref('algolens-sound', false))
   const [ejecting, setEjecting] = useState(false)
   const [reportOpen, setReportOpen] = useState(true)
-  const [detailed, setDetailed] = useState(() => readPref('algolens-detail', false))
   const [logOpen, setLogOpen] = useState(() => readPref('algolens-log', false))
-  const [touring, setTouring] = useState(false)
   const playMs = useRef(0)
   const isDS = mod.section === 'structures'
   const sid = mod.id as StructId
@@ -122,13 +119,6 @@ export default function Visualizer({ mod, t, zh, light, onLibrary, onOpen }: { m
     window.setTimeout(onLibrary, 380)
   }
   useEffect(() => { if (!done) setReportOpen(true) }, [done])
-  useEffect(() => {
-    if (readPref('algolens-tour-done', false)) return
-    const id = window.setTimeout(() => setTouring(true), reducedMotion() ? 100 : 1200)
-    return () => window.clearTimeout(id)
-  }, [])
-  const endTour = () => { setTouring(false); writePref('algolens-tour-done', true) }
-  const setView = (d: boolean) => { setDetailed(d); writePref('algolens-detail', d) }
   const toggleLog = () => { const v = !logOpen; setLogOpen(v); writePref('algolens-log', v) }
 
   useEffect(() => {
@@ -201,7 +191,7 @@ export default function Visualizer({ mod, t, zh, light, onLibrary, onOpen }: { m
   const status = done ? t('[DONE]', '[完成]') : playing ? t('[RUNNING]', '[執行中]') : step > 0 ? t('[PAUSED]', '[暫停]') : t('[LOADED]', '[已載入]')
 
   return <main className={`workspace visualizer-page page-enter ${detailed ? 'detail-view' : 'simple-view'}`}>
-    {touring && <Tour t={t} onDone={endTour} />}
+
     <div className="crt-frame vis-crt">
       <div className="crt-glass">
         <DotField light={light} />
@@ -215,14 +205,7 @@ export default function Visualizer({ mod, t, zh, light, onLibrary, onOpen }: { m
           <div className="lib-body vis-body">
             <div className="visualizer-heading">
               <div><div className="eyebrow">{zh ? cat.zh : cat.en} {t('MODULE', '模組')} / {String(catIndex).padStart(2, '0')}.{String(modIndex).padStart(2, '0')}</div><h1><Typewriter text={name} /></h1></div>
-              <div className="heading-actions">
-                <div className="view-switch" role="group" aria-label={t('How much to show', '顯示多少資訊')}>
-                  <button className={!detailed ? 'picked' : ''} aria-pressed={!detailed} onClick={() => setView(false)} title={t('Just the essentials', '只顯示重點')}>{t('SIMPLE', '簡易')}</button>
-                  <button className={detailed ? 'picked' : ''} aria-pressed={detailed} onClick={() => setView(true)} title={t('Add variables, log and counters', '加入變數、紀錄與計數')}>{t('DETAILED', '詳細')}</button>
-                </div>
-                <button className="tour-button" onClick={() => setTouring(true)} aria-label={t('Show the quick tour', '顯示導覽')} title={t('Quick tour', '導覽')}>?</button>
-                <button className="eject-button" onClick={eject}>⏏ {t('EJECT', '退出')}</button>
-              </div>
+              <button className="eject-button" onClick={eject}>⏏ {t('EJECT', '退出')}</button>
             </div>
 
             <TapeDeck t={t} step={step} total={steps.length} playing={playing} speed={speed}

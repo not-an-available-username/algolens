@@ -5,6 +5,8 @@ import PointCloudComputer from './components/PointCloudComputer'
 import Logo from './components/Logo'
 import Visualizer from './components/Visualizer'
 import Library from './components/Library'
+import Tour from './components/Tour'
+import { readPref, writePref } from './components/fx'
 import { getModule, modules } from './algorithms/registry'
 import type { ModuleId, Section } from './algorithms/registry'
 
@@ -33,6 +35,17 @@ export default function App() {
   const [powerOn, setPowerOn] = useState(false)
   const [returnTo, setReturnTo] = useState<ModuleId | null>(null)
   const [section, setSection] = useState<Section>(initial.section)
+  const [detailed, setDetailed] = useState(() => readPref('algolens-detail', false))
+  const [touring, setTouring] = useState(false)
+  const setView = (d: boolean) => { setDetailed(d); writePref('algolens-detail', d) }
+  const endTour = () => { setTouring(false); writePref('algolens-tour-done', true) }
+  // First module page ever: offer the tour once the cartridge has loaded. Leaving the page closes it.
+  useEffect(() => {
+    if (page !== 'visualizer') { setTouring(false); return }
+    if (readPref('algolens-tour-done', false)) return
+    const id = window.setTimeout(() => setTouring(true), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 100 : 1200)
+    return () => window.clearTimeout(id)
+  }, [page, moduleId])
   const zoomTimer = useRef(0)
   const zh = language === 'zh'
   const t = (en: string, cn: string) => zh ? cn : en
@@ -81,7 +94,16 @@ export default function App() {
         <button className={activeSection === 'algorithms' ? 'nav-active' : ''} onClick={() => openSection('algorithms')}><Layers3 size={13} /> <span className="nav-long">{t('ALGORITHM LIBRARY', '演算法庫')}</span><span className="nav-short">{t('ALGORITHMS', '演算法')}</span></button>
         <button className={activeSection === 'structures' ? 'nav-active' : ''} onClick={() => openSection('structures')}><Database size={13} /> <span className="nav-long">{t('DATA STRUCTURES', '資料結構')}</span><span className="nav-short">{t('STRUCTURES', '資料結構')}</span></button>
       </nav>
-      <div className="top-right"><button className="utility-toggle" onClick={() => setLightMode(v => !v)}>{lightMode ? <Moon size={17} /> : <Sun size={17} />} {lightMode ? t('DARK', '深色') : t('LIGHT', '淺色')}</button><span className="top-divider" /><button className="utility-toggle language-toggle" onClick={() => setLanguage(v => v === 'en' ? 'zh' : 'en')}>{t('中文', 'EN')}</button></div>
+      <div className="top-right">
+        {page === 'visualizer' && <>
+          <div className="top-view" role="group" aria-label={t('How much to show', '顯示多少資訊')}>
+            <button className={!detailed ? 'picked' : ''} aria-pressed={!detailed} onClick={() => setView(false)} title={t('Just the essentials', '只顯示重點')}>{t('SIMPLE', '簡易')}</button>
+            <button className={detailed ? 'picked' : ''} aria-pressed={detailed} onClick={() => setView(true)} title={t('Add variables, log and counters', '加入變數、紀錄與計數')}>{t('DETAILED', '詳細')}</button>
+          </div>
+          <button className="utility-toggle tour-button" onClick={() => setTouring(true)} aria-label={t('Show the tour', '顯示導覽')} title={t('Tour', '導覽')}>?</button>
+          <span className="top-divider" />
+        </>}
+        <button className="utility-toggle" onClick={() => setLightMode(v => !v)}>{lightMode ? <Moon size={17} /> : <Sun size={17} />} {lightMode ? t('DARK', '深色') : t('LIGHT', '淺色')}</button><span className="top-divider" /><button className="utility-toggle language-toggle" onClick={() => setLanguage(v => v === 'en' ? 'zh' : 'en')}>{t('中文', 'EN')}</button></div>
     </header>
     {!powerOn && <div key={`glitch-${page}-${moduleId}`} className="glitch-flash" aria-hidden="true" />}
 
@@ -102,7 +124,8 @@ export default function App() {
       <Library key={section} section={section} t={t} zh={zh} light={lightMode} powerOn={powerOn} returnTo={returnTo} onOpen={open} />
     </main>}
 
-    {page === 'visualizer' && <Visualizer key={moduleId} mod={getModule(moduleId)} t={t} zh={zh} light={lightMode} onLibrary={() => { setSection(getModule(moduleId).section); setPage('library') }} onOpen={open} />}
+    {page === 'visualizer' && <Visualizer key={moduleId} mod={getModule(moduleId)} t={t} zh={zh} light={lightMode} detailed={detailed} onLibrary={() => { setSection(getModule(moduleId).section); setPage('library') }} onOpen={open} />}
+    {touring && page === 'visualizer' && <Tour key={`tour-${moduleId}`} t={t} mod={getModule(moduleId)} onDone={endTour} />}
 
     <footer className="global-footer"><span>ALGOLENS // {t('ALGORITHM VISUALIZER', '演算法視覺化工具')}</span></footer>
   </div>
