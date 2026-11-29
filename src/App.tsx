@@ -5,21 +5,34 @@ import PointCloudComputer from './components/PointCloudComputer'
 import Logo from './components/Logo'
 import Visualizer from './components/Visualizer'
 import Library from './components/Library'
-import { getModule } from './algorithms/registry'
+import { getModule, modules } from './algorithms/registry'
 import type { ModuleId, Section } from './algorithms/registry'
 
 type Page = 'home' | 'library' | 'visualizer'
 const ZOOM_MS = 950
 
+// Hash routes, so every page has a link that works on GitHub Pages:
+//   (none) home · #/algorithms · #/structures · #/algorithms/quick · #/structures/trie
+type Route = { page: Page; section: Section; id: ModuleId | null }
+function parseRoute(hash: string): Route {
+  const m = hash.match(/^#\/(algorithms|structures)(?:\/([a-z]+))?\/?$/)
+  if (!m) return { page: 'home', section: 'algorithms', id: null }
+  const mod = m[2] ? modules.find(x => x.id === m[2] && x.section === m[1]) : undefined
+  return mod ? { page: 'visualizer', section: mod.section, id: mod.id } : { page: 'library', section: m[1] as Section, id: null }
+}
+const routeHash = (page: Page, section: Section, id: ModuleId) =>
+  page === 'home' ? '' : page === 'library' ? `#/${section}` : `#/${getModule(id).section}/${id}`
+const initial = parseRoute(window.location.hash)
+
 export default function App() {
-  const [page, setPageRaw] = useState<Page>('home')
-  const [moduleId, setModuleId] = useState<ModuleId>('bubble')
+  const [page, setPageRaw] = useState<Page>(initial.page)
+  const [moduleId, setModuleId] = useState<ModuleId>(initial.id ?? 'bubble')
   const [lightMode, setLightMode] = useState(false)
   const [language, setLanguage] = useState<'en' | 'zh'>('en')
   const [zooming, setZooming] = useState(false)
   const [powerOn, setPowerOn] = useState(false)
   const [returnTo, setReturnTo] = useState<ModuleId | null>(null)
-  const [section, setSection] = useState<Section>('algorithms')
+  const [section, setSection] = useState<Section>(initial.section)
   const zoomTimer = useRef(0)
   const zh = language === 'zh'
   const t = (en: string, cn: string) => zh ? cn : en
@@ -35,6 +48,28 @@ export default function App() {
   }
   useEffect(() => () => window.clearTimeout(zoomTimer.current), [])
   const openSection = (s: Section) => { if (page === 'home') { enterLibrary(s); return } setSection(s); setPage('library') }
+  // Keep the address bar in step with the page, and let Back / Forward move between pages.
+  useEffect(() => {
+    const want = routeHash(page, section, moduleId)
+    if (want !== window.location.hash) {
+      // An address that already means this page (e.g. an unknown module id) is tidied in place, not pushed.
+      const cur = parseRoute(window.location.hash)
+      const same = cur.page === page && (page === 'home' || (page === 'library' ? cur.section === section : cur.id === moduleId))
+      window.history[same ? 'replaceState' : 'pushState'](null, '', want || window.location.pathname + window.location.search)
+    }
+    document.title = page === 'home' ? 'AlgoLens' : page === 'library' ? `${section === 'algorithms' ? 'Algorithm Library' : 'Data Structures'} · AlgoLens` : `${getModule(moduleId).en} · AlgoLens`
+  }, [page, section, moduleId])
+  const applyRoute = useRef<(r: Route) => void>(() => {})
+  applyRoute.current = r => {
+    if (r.page === 'visualizer' && r.id) open(r.id)
+    else if (r.page === 'library') { setSection(r.section); setPage('library') }
+    else setPage('home')
+  }
+  useEffect(() => {
+    const onPop = () => applyRoute.current(parseRoute(window.location.hash))
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
   const activeSection: Section | null = page === 'home' ? null : page === 'library' ? section : getModule(moduleId).section
 
   return <div className={`app-shell page-${page} ${lightMode ? 'light-theme' : ''}`}>

@@ -1600,3 +1600,71 @@ button.log-line:hover{color:var(--green);background:rgba(165,230,109,.05)}
   .hood-cell{min-width:42px;padding:0 6px}
   .hood-slot{min-width:42px}
 }
+
+/* ===== v17: simple view, step caption, tour ===== */
+.heading-actions{display:flex;align-items:center;gap:10px;flex:none}
+.view-switch{display:flex;border:1px solid #3b4f3a}
+.view-switch button{height:36px;padding:0 12px;border:0;background:#0d140f;color:#9fb898;font:inherit;font-size:13px;letter-spacing:.08em;cursor:pointer;transition:background .18s,color .18s}
+.view-switch button+button{border-left:1px solid #3b4f3a}
+.view-switch button:hover{color:var(--green)}
+.view-switch button.picked{background:var(--green);color:#0b1209}
+.tour-button{width:36px;height:36px;border:1px solid #3b4f3a;background:#0d140f;color:#9fb898;font:inherit;font-size:16px;cursor:pointer;transition:color .18s,border-color .18s}
+.tour-button:hover{color:var(--green);border-color:var(--green)}
+
+.step-caption-row{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;border-top:1px dashed rgba(165,230,109,.22);background:rgba(2,6,3,.55)}
+.step-caption{flex:1;margin:0;min-height:2.7em;font-size:17px;line-height:1.35;color:#e6f5dc;text-shadow:0 0 10px rgba(165,230,109,.25)}
+.step-caption .log-p{color:var(--green);margin-right:4px}
+.log-toggle{flex:none;height:30px;padding:0 10px;border:1px solid #3b4f3a;background:transparent;color:#9fb898;font:inherit;font-size:12px;letter-spacing:.06em;cursor:pointer}
+.log-toggle:hover{color:var(--green);border-color:var(--green)}
+
+/* Simple view: keep the picture, the caption, the controls and the code. */
+.strip-count{display:contents}
+.simple-view .info-legend,.simple-view .tl-meta,.simple-view .strip-count{display:none}
+.simple-view .debugger .code-line{--heat:0!important}
+.simple-view .debugger .code-line .hits{visibility:hidden}
+.simple-view .debugger .code-line.active-line{background:rgba(165,230,109,.14)}
+/* The step number appears on the timeline handle only while you use it; the tape counter already shows it. */
+.tl-head span{opacity:0;transition:opacity .15s}
+.timeline:hover .tl-head span,.timeline:active .tl-head span{opacity:1}
+
+.tour{position:fixed;inset:0;z-index:60}
+.tour-scrim{position:absolute;inset:0}
+.tour-ring{position:fixed;border:2px solid var(--green);box-shadow:0 0 0 9999px rgba(2,5,3,.7),0 0 18px rgba(165,230,109,.55);pointer-events:none;transition:top .2s,left .2s,width .2s,height .2s}
+.tour-card{position:fixed;padding:14px 16px;border:1px solid var(--green);background:#0b120d;color:#dce6d9;box-shadow:0 10px 30px rgba(0,0,0,.6);transition:top .2s,left .2s}
+.tour-count{font-size:12px;letter-spacing:.1em;color:var(--green)}
+.tour-card p{margin:8px 0 14px;font-size:15px;line-height:1.45}
+.tour-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tour-actions>div{display:flex;gap:8px}
+.tour-actions button{height:34px;padding:0 12px;border:1px solid #3b4f3a;background:transparent;color:#b9c8b3;font:inherit;font-size:13px;letter-spacing:.06em;cursor:pointer}
+.tour-actions .tour-skip{border-color:transparent;color:#7f957a;padding:0 4px}
+.tour-actions .tour-next{background:var(--green);border-color:var(--green);color:#0b1209}
+.tour-actions button:focus-visible{outline:2px solid #eaffd6;outline-offset:2px}
+
+.light-theme .view-switch,.light-theme .view-switch button+button,.light-theme .tour-button,.light-theme .log-toggle{border-color:var(--line2)}
+.light-theme .view-switch button,.light-theme .tour-button{background:#fff;color:#55554b}
+.light-theme .view-switch button.picked{background:#2f6a1d;color:#fff}
+.light-theme .step-caption-row{background:rgba(240,238,228,.7);border-color:rgba(47,106,29,.22)}
+.light-theme .step-caption{color:#1b1c17;text-shadow:none}
+.light-theme .step-caption .log-p{color:#2f6a1d}
+.light-theme .log-toggle{color:#55554b}
+.light-theme .simple-view .debugger .code-line.active-line{background:rgba(47,106,29,.12)}
+.tour-light .tour-card{background:#fffdf8;color:#1b1c17;border-color:#2f6a1d}
+.tour-light .tour-count{color:#2f6a1d}
+.tour-light .tour-ring{border-color:#2f6a1d;box-shadow:0 0 0 9999px rgba(20,22,16,.5)}
+.tour-light .tour-actions button{color:#3a3b33;border-color:var(--line2)}
+.tour-light .tour-actions .tour-next{background:#2f6a1d;border-color:#2f6a1d;color:#fff}
+
+@media (max-width:620px){
+  .vis-crt .visualizer-heading{flex-wrap:wrap}
+  .vis-crt .visualizer-heading>div:first-child{flex:1 1 100%}
+  .heading-actions{gap:6px;width:100%}
+  .view-switch{flex:1}
+  .view-switch button{flex:1}
+  .view-switch button{height:44px;padding:0 8px;font-size:12px}
+  .tour-button{width:44px;height:44px}
+  .step-caption-row{order:2;padding:10px 12px}
+  .step-caption{font-size:15px}
+  .log-toggle{min-height:44px}
+  .term-log{order:3}
+  .tour-actions button{min-height:44px}
+}

@@ -69,7 +69,7 @@ export function generateSteps(input: number[], algorithm: Algorithm): Step[] {
   const push = (comparing: number[], swapped: number[], line: number, description: string, labels?: [string, string]) =>
     steps.push({ array: [...a], comparing, swapped, sorted: [...sorted], line, description, ...(labels ? { labels } : {}) })
 
-  push([], [], 0, 'Initial array loaded. Ready to execute.')
+  push([], [], 0, 'Array loaded. Press ▶ to start.')
   if (algorithm === 'bubble') {
     for (let i = 0; i < a.length; i++) {
       for (let j = 0; j < a.length - i - 1; j++) {
@@ -151,7 +151,7 @@ export function generateSteps(input: number[], algorithm: Algorithm): Step[] {
     }
     push([], [], 0, `Build a max-heap: sift down every parent, from the last one up to the root.`)
     for (let i = Math.floor(a.length / 2) - 1; i >= 0; i--) sift(i, a.length)
-    push([0], [], 0, `Max-heap ready: the largest value ${a[0]} is at the root.`, ['max', 'max'])
+    push([0], [], 0, `Max-heap built: the largest value ${a[0]} is at the root.`, ['max', 'max'])
     for (let end = a.length - 1; end >= 1; end--) {
       ;[a[0], a[end]] = [a[end], a[0]]
       sorted.unshift(end)

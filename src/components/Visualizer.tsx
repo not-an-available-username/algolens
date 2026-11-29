@@ -5,6 +5,7 @@ import Typewriter from './Typewriter'
 import DotField from './DotField'
 import Practice from './Practice'
 import HoodPanel from './HoodPanel'
+import Tour from './Tour'
 import { DSInput, DSView } from './StructureView'
 import { STAT_LABELS, generateDSSteps, parseProgram, DEFAULTS as DS_DEFAULTS } from '../structures/ds'
 import type { DSStep, StructId } from '../structures/ds'
@@ -50,6 +51,9 @@ export default function Visualizer({ mod, t, zh, light, onLibrary, onOpen }: { m
   const [soundOn, setSoundOn] = useState(() => readPref('algolens-sound', false))
   const [ejecting, setEjecting] = useState(false)
   const [reportOpen, setReportOpen] = useState(true)
+  const [detailed, setDetailed] = useState(() => readPref('algolens-detail', false))
+  const [logOpen, setLogOpen] = useState(() => readPref('algolens-log', false))
+  const [touring, setTouring] = useState(false)
   const playMs = useRef(0)
   const isDS = mod.section === 'structures'
   const sid = mod.id as StructId
@@ -118,6 +122,14 @@ export default function Visualizer({ mod, t, zh, light, onLibrary, onOpen }: { m
     window.setTimeout(onLibrary, 380)
   }
   useEffect(() => { if (!done) setReportOpen(true) }, [done])
+  useEffect(() => {
+    if (readPref('algolens-tour-done', false)) return
+    const id = window.setTimeout(() => setTouring(true), reducedMotion() ? 100 : 1200)
+    return () => window.clearTimeout(id)
+  }, [])
+  const endTour = () => { setTouring(false); writePref('algolens-tour-done', true) }
+  const setView = (d: boolean) => { setDetailed(d); writePref('algolens-detail', d) }
+  const toggleLog = () => { const v = !logOpen; setLogOpen(v); writePref('algolens-log', v) }
 
   useEffect(() => {
     if (!playing) return
@@ -188,21 +200,29 @@ export default function Visualizer({ mod, t, zh, light, onLibrary, onOpen }: { m
   const path = `/${mod.section}/${mod.category}/${mod.id}.vis`
   const status = done ? t('[DONE]', '[完成]') : playing ? t('[RUNNING]', '[執行中]') : step > 0 ? t('[PAUSED]', '[暫停]') : t('[LOADED]', '[已載入]')
 
-  return <main className="workspace visualizer-page page-enter">
+  return <main className={`workspace visualizer-page page-enter ${detailed ? 'detail-view' : 'simple-view'}`}>
+    {touring && <Tour t={t} onDone={endTour} />}
     <div className="crt-frame vis-crt">
       <div className="crt-glass">
         <DotField light={light} />
         <div className={`crt-inner ${ejecting ? 'ejecting' : ''}`}>
           <div className="load-screen" aria-hidden="true"><span>&gt; load {path}</span><i /></div>
           <div className="lib-strip">
-            <div><span className="pulse-dot" /><b>RUN: <span className="path-dir">/{mod.section.toUpperCase()}/{mod.category.toUpperCase()}/</span>{mod.id.toUpperCase()}.VIS</b><span className="sep">|</span><span>{t('STEP', '步驟')} <em>{step + 1}</em>/{steps.length}</span><span className="sep hide-sm">|</span><span className="hide-sm">{counters.labels[0]} <em>{cA}</em></span><span className="sep hide-sm">|</span><span className="hide-sm">{counters.labels[1]} <em>{cB}</em></span></div>
+            <div><span className="pulse-dot" /><b>RUN: <span className="path-dir">/{mod.section.toUpperCase()}/{mod.category.toUpperCase()}/</span>{mod.id.toUpperCase()}.VIS</b><span className="strip-count hide-sm"><span className="sep">|</span><span>{counters.labels[0]} <em>{cA}</em></span><span className="sep">|</span><span>{counters.labels[1]} <em>{cB}</em></span></span></div>
             <div className="hide-sm"><span>STATUS: <b>{status}</b></span></div>
           </div>
 
           <div className="lib-body vis-body">
             <div className="visualizer-heading">
               <div><div className="eyebrow">{zh ? cat.zh : cat.en} {t('MODULE', '模組')} / {String(catIndex).padStart(2, '0')}.{String(modIndex).padStart(2, '0')}</div><h1><Typewriter text={name} /></h1></div>
-              <button className="eject-button" onClick={eject}>⏏ {t('EJECT', '退出')}</button>
+              <div className="heading-actions">
+                <div className="view-switch" role="group" aria-label={t('How much to show', '顯示多少資訊')}>
+                  <button className={!detailed ? 'picked' : ''} aria-pressed={!detailed} onClick={() => setView(false)} title={t('Just the essentials', '只顯示重點')}>{t('SIMPLE', '簡易')}</button>
+                  <button className={detailed ? 'picked' : ''} aria-pressed={detailed} onClick={() => setView(true)} title={t('Add variables, log and counters', '加入變數、紀錄與計數')}>{t('DETAILED', '詳細')}</button>
+                </div>
+                <button className="tour-button" onClick={() => setTouring(true)} aria-label={t('Show the quick tour', '顯示導覽')} title={t('Quick tour', '導覽')}>?</button>
+                <button className="eject-button" onClick={eject}>⏏ {t('EJECT', '退出')}</button>
+              </div>
             </div>
 
             <TapeDeck t={t} step={step} total={steps.length} playing={playing} speed={speed}
@@ -219,14 +239,18 @@ export default function Visualizer({ mod, t, zh, light, onLibrary, onOpen }: { m
                   {mod.category === 'graph' && <GraphView s={current as GraphStep} t={t} algo={mod.id as GraphAlgorithm} graph={graph} onMove={(id, p) => setPosOverride(o => ({ ...o, [id]: p }))} />}
                   {mod.category === 'dp' && <DPView s={current as DPStep} t={t} />}
                   {isDS && <DSView id={sid} s={current as DSStep} stepKey={at} animate={animate} t={t} />}
-                  <TermLog steps={steps} step={at} onSeek={i => { setPlaying(false); setStep(i) }} t={t} />
+                  <div className="step-caption-row">
+                    <p className="step-caption" aria-live="polite"><span className="log-p">&gt;</span> {current.description}</p>
+                    {detailed && <button className="log-toggle" onClick={toggleLog} aria-expanded={logOpen}>{logOpen ? '▾' : '▸'} {t('LOG', '紀錄')}</button>}
+                  </div>
+                  {detailed && logOpen && <TermLog steps={steps} step={at} onSeek={i => { setPlaying(false); setStep(i) }} t={t} />}
                 </section>
                 {hood && <HoodPanel hood={hood} animate={animate} t={t} onOpen={onOpen}
                   mode={mod.id === 'bfs' ? bfsMode : undefined} onMode={m => { setBfsMode(m); reset() }} />}
               </div>
               <div className="vis-side">
                 <CodePanel key={codeLines.join('|')} lines={codeLines} steps={steps} step={at} t={t} />
-                <WatchPanel vars={watchVars(mod, steps, at, Number(target) || 0, bfsMode)} t={t} />
+                {detailed && <WatchPanel vars={watchVars(mod, steps, at, Number(target) || 0, bfsMode)} t={t} />}
                 <section className="panel input-panel" data-id="IO_PORT"><div className="panel-heading"><span><Typewriter text={t('INPUT CONFIGURATION', '輸入設定')} speed={24} holdCursor={900} /></span><span className="panel-tag">{t('CUSTOM', '自訂')}</span></div>
                   {(mod.category === 'sorting' || mod.category === 'searching') && <>
                     <label className="field-label">{t('ARRAY VALUES', '陣列數值')} <small>{t('COMMA SEPARATED · MAX 100', '以逗號分隔 · 最多 100 個')}</small></label>
@@ -753,6 +777,6 @@ function Timeline({ step, total, marks, t, category, onSeek }: { step: number; t
         <div className="tl-head" style={{ left: `${pct(step)}%` }}><span>{step + 1}</span></div>
       </div>
     </div>
-    <div className="tl-meta"><span><i className="tl-key" /> {markName} {ticks.length}</span><span className="kbd-hints"><kbd>SPACE</kbd> {t('RUN', '執行')} <kbd>←</kbd><kbd>→</kbd> {t('STEP', '步進')}</span></div>
+    <div className="tl-meta"><span><i className="tl-key" /> {markName} {ticks.length}</span></div>
   </div>
 }
