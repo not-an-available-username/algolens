@@ -8,6 +8,8 @@ import type { GraphAlgorithm, GraphStep } from '../algorithms/graph'
 import { generateDPSteps } from '../algorithms/dp'
 import type { DPAlgorithm, DPStep } from '../algorithms/dp'
 import type { ModuleId } from '../algorithms/registry'
+import { DEFAULTS, LIMITS, generateDSSteps, heapLayout } from '../structures/ds'
+import type { DSStep, StructId, Tone } from '../structures/ds'
 
 // A tiny dot-matrix "phosphor" display that loops a real run of each algorithm.
 // Everything is painted into a coarse grid of square dots; lit dots fade out slowly
@@ -58,7 +60,63 @@ function barsPainter(values: number[], levelOf: (i: number) => number, g: Grid, 
   }
 }
 
+// Data structures: draw the same snapshots the full visualizer plays, in dots.
+const TONE_LVL: Record<Tone, number> = { hot: 4, bad: 4, new: 4, ok: 3, cmp: 3, path: 3 }
+function dsPainter(id: StructId): Painter {
+  const steps: DSStep[] = generateDSSteps(id, DEFAULTS[id].init, DEFAULTS[id].program)
+  const lvl = (s: DSStep, itemId: number) => { const t = s.tones[itemId]; return t ? TONE_LVL[t] : 2 }
+  const tree = (g: Grid, s: DSStep, nodes: { id: number; x: number; depth: number; parent: number | null }[]) => {
+    const maxD = Math.max(1, ...nodes.map(n => n.depth))
+    const at = new Map(nodes.map(n => [n.id, [Math.round(3 + n.x * (g.cols - 7)), Math.round(3 + n.depth * (g.rows - 7) / maxD)] as const]))
+    for (const n of nodes) if (n.parent !== null && at.has(n.parent)) { const [x0, y0] = at.get(n.parent)!, [x1, y1] = at.get(n.id)!; line(g, x0, y0, x1, y1, 1, true) }
+    for (const n of nodes) { const [x, y] = at.get(n.id)!; disc(g, x, y, 2, lvl(s, n.id)) }
+  }
+  return {
+    frames: steps.length,
+    paint: (g, f) => {
+      const s = steps[f]
+      if (id === 'array' || id === 'queue') {
+        const slots = s.slots!, n = slots.length, w = Math.floor(g.cols / n)
+        const h = Math.max(3, Math.floor(g.rows * .42)), y = Math.floor((g.rows - h) / 2), x0 = Math.floor((g.cols - w * n) / 2)
+        slots.forEach((it, i) => {
+          if (it) rect(g, x0 + i * w, y, w - 1, h, lvl(s, it.id))
+          else g.set(x0 + i * w + Math.floor((w - 1) / 2), y + Math.floor(h / 2), 1)
+          if (s.ptrs.some(p => p.slot === i)) rect(g, x0 + i * w + Math.floor((w - 1) / 2) - 1, y + h + 2, 3, 1, 3)
+        })
+      } else if (id === 'stack') {
+        const n = LIMITS.stack, h = Math.floor(g.rows / n), w = Math.min(g.cols - 4, 18), x = Math.floor((g.cols - w) / 2)
+        s.slots!.forEach((it, i) => {
+          const y = g.rows - (i + 1) * h
+          if (it) rect(g, x, y, w, h - 1, lvl(s, it.id))
+          else g.set(x + Math.floor(w / 2), y + Math.floor(h / 2), 1)
+        })
+      } else if (id === 'linkedlist') {
+        const nodes = s.nodes!, n = Math.max(1, nodes.length), w = Math.max(3, Math.floor(g.cols / n) - 3), h = 4, y = Math.floor((g.rows - h) / 2)
+        const xs = nodes.map((_, i) => Math.floor(i * (g.cols / n)) + 1)
+        nodes.forEach((nd, i) => {
+          rect(g, xs[i], y, w, h, lvl(s, nd.id))
+          const j = nodes.findIndex(m => m.id === nd.next)
+          if (j === i + 1) line(g, xs[i] + w, y + 2, xs[j] - 1, y + 2, 1)
+          else if (j >= 0) line(g, xs[i] + w - 1, y + h, xs[j] + 1, y + h + 3, 1, true)
+        })
+      } else if (id === 'hashtable') {
+        const rowsPer = Math.floor(g.rows / LIMITS.buckets)
+        s.buckets!.forEach((chain, b) => {
+          const y = b * rowsPer
+          rect(g, 1, y, 3, rowsPer - 1, s.slotTones[b] ? 4 : 1)
+          chain.forEach((e, k) => rect(g, 6 + k * 7, y, 5, rowsPer - 1, lvl(s, e.id)))
+        })
+      } else if (id === 'bst') tree(g, s, s.tree!)
+      else {
+        const a = s.slots!.filter(Boolean) as { id: number }[], lay = heapLayout(a.length)
+        tree(g, s, a.map((it, k) => ({ id: it.id, x: lay[k].x, depth: lay[k].depth, parent: lay[k].parent === null ? null : a[lay[k].parent!].id })))
+      }
+    }
+  }
+}
+
 function makePainter(id: ModuleId, category: string): Painter {
+  if (category === 'linear' || category === 'hashing' || category === 'trees') return dsPainter(id as StructId)
   if (category === 'sorting') {
     const steps: SortStep[] = generateSteps(SORT_INPUT[id as Algorithm], id as Algorithm)
     return {

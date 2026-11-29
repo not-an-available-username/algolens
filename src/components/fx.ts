@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+
 // Small helpers for visualizer effects: element identity tracking (for swap animations)
 // and a tiny WebAudio beeper (for the optional "sound of sorting").
 
@@ -69,4 +71,17 @@ export function readPref(key: string, fallback: boolean) {
 }
 export function writePref(key: string, v: boolean) {
   try { localStorage.setItem(key, v ? '1' : '0') } catch { /* storage unavailable */ }
+}
+
+/** True on phone-width screens; re-renders when the width crosses the line. */
+export function useNarrow() {
+  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 620px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 620px)')
+    const update = () => setNarrow(mq.matches)
+    update()
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [])
+  return narrow
 }

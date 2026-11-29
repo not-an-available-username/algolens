@@ -84,5 +84,47 @@ export const practice: Record<ModuleId, Problem[]> = {
     { num: 583, title: 'Delete Operation for Two Strings', slug: 'delete-operation-for-two-strings', rating: 'medium', en: 'Everything outside the LCS gets deleted', zh: '刪掉 LCS 以外的字元' },
     { num: 712, title: 'Minimum ASCII Delete Sum for Two Strings', slug: 'minimum-ascii-delete-sum-for-two-strings', rating: 'medium', en: 'The same table with weights', zh: '同樣的表格，加上權重' },
     { num: 1092, title: 'Shortest Common Supersequence', slug: 'shortest-common-supersequence', rating: 'hard', en: 'Walk the table back to build a string', zh: '回溯表格來建構字串' }
+  ],
+  array: [
+    { num: 27, title: 'Remove Element', slug: 'remove-element', rating: 'easy', en: 'Delete by shifting, without a second array', zh: '用移位刪除，不另開陣列' },
+    { num: 26, title: 'Remove Duplicates from Sorted Array', slug: 'remove-duplicates-from-sorted-array', rating: 'easy', en: 'Close the gaps in one pass', zh: '一次掃描補齊空位' },
+    { num: 1089, title: 'Duplicate Zeros', slug: 'duplicate-zeros', rating: 'easy', en: 'Shift elements right, in place', zh: '原地把元素往右移' },
+    { num: 189, title: 'Rotate Array', slug: 'rotate-array', rating: 'medium', en: 'Move every element k slots, with O(1) extra space', zh: '用 O(1) 額外空間把元素移動 k 格' }
+  ],
+  linkedlist: [
+    { num: 206, title: 'Reverse Linked List', slug: 'reverse-linked-list', rating: 'easy', en: 'The three-pointer reverse you just watched', zh: '就是剛才看到的三指標反轉' },
+    { num: 203, title: 'Remove Linked List Elements', slug: 'remove-linked-list-elements', rating: 'easy', en: 'Unlink with prev and cur', zh: '用 prev 與 cur 解除連結' },
+    { num: 21, title: 'Merge Two Sorted Lists', slug: 'merge-two-sorted-lists', rating: 'easy', en: 'Relink nodes instead of copying', zh: '重新連結節點而非複製' },
+    { num: 707, title: 'Design Linked List', slug: 'design-linked-list', rating: 'medium', en: 'Build every operation yourself', zh: '自己實作所有操作' }
+  ],
+  stack: [
+    { num: 20, title: 'Valid Parentheses', slug: 'valid-parentheses', rating: 'easy', en: 'Push openers, pop to match closers', zh: '推入左括號，彈出配對右括號' },
+    { num: 155, title: 'Min Stack', slug: 'min-stack', rating: 'medium', en: 'Keep the minimum in O(1) too', zh: '讓最小值也能 O(1) 取得' },
+    { num: 150, title: 'Evaluate Reverse Polish Notation', slug: 'evaluate-reverse-polish-notation', rating: 'medium', en: 'A stack is a calculator', zh: '堆疊就是計算機' },
+    { num: 739, title: 'Daily Temperatures', slug: 'daily-temperatures', rating: 'medium', en: 'A monotonic stack', zh: '單調堆疊' }
+  ],
+  queue: [
+    { num: 933, title: 'Number of Recent Calls', slug: 'number-of-recent-calls', rating: 'easy', en: 'Drop old items from the front', zh: '從前端移除過期項目' },
+    { num: 232, title: 'Implement Queue using Stacks', slug: 'implement-queue-using-stacks', rating: 'easy', en: 'FIFO built from two LIFOs', zh: '用兩個後進先出做出先進先出' },
+    { num: 622, title: 'Design Circular Queue', slug: 'design-circular-queue', rating: 'medium', en: 'Exactly the ring buffer you just watched', zh: '就是剛才看到的環形緩衝' },
+    { num: 641, title: 'Design Circular Deque', slug: 'design-circular-deque', rating: 'medium', en: 'A ring you can use from both ends', zh: '兩端都能操作的環形緩衝' }
+  ],
+  hashtable: [
+    { num: 217, title: 'Contains Duplicate', slug: 'contains-duplicate', rating: 'easy', en: 'Have I seen this before? Ask the table', zh: '問雜湊表：看過這個嗎？' },
+    { num: 1, title: 'Two Sum', slug: 'two-sum', rating: 'easy', en: 'Look up the complement in O(1)', zh: '以 O(1) 查找補數' },
+    { num: 706, title: 'Design HashMap', slug: 'design-hashmap', rating: 'easy', en: 'Build buckets and chains yourself', zh: '自己實作桶與鏈' },
+    { num: 49, title: 'Group Anagrams', slug: 'group-anagrams', rating: 'medium', en: 'Pick a key that makes anagrams collide on purpose', zh: '選一個讓字謎刻意碰撞的鍵' }
+  ],
+  bst: [
+    { num: 700, title: 'Search in a Binary Search Tree', slug: 'search-in-a-binary-search-tree', rating: 'easy', en: 'Go left or right at each node', zh: '每個節點選擇往左或往右' },
+    { num: 701, title: 'Insert into a Binary Search Tree', slug: 'insert-into-a-binary-search-tree', rating: 'medium', en: 'Attach where the search falls off', zh: '在搜尋落空處接上' },
+    { num: 450, title: 'Delete Node in a BST', slug: 'delete-node-in-a-bst', rating: 'medium', en: 'All three delete cases, including the successor', zh: '三種刪除情況，含後繼節點' },
+    { num: 98, title: 'Validate Binary Search Tree', slug: 'validate-binary-search-tree', rating: 'medium', en: 'Check the order holds everywhere, not just per parent', zh: '檢查整棵樹都成立，不只父子' }
+  ],
+  heap: [
+    { num: 1046, title: 'Last Stone Weight', slug: 'last-stone-weight', rating: 'easy', en: 'Extract the two largest, repeatedly', zh: '反覆取出最大的兩個' },
+    { num: 703, title: 'Kth Largest Element in a Stream', slug: 'kth-largest-element-in-a-stream', rating: 'easy', en: 'A heap that holds only k items', zh: '只保留 k 個元素的堆積' },
+    { num: 347, title: 'Top K Frequent Elements', slug: 'top-k-frequent-elements', rating: 'medium', en: 'Count first, then keep the best k in a heap', zh: '先計數，再用堆積保留前 k 名' },
+    { num: 23, title: 'Merge k Sorted Lists', slug: 'merge-k-sorted-lists', rating: 'hard', en: 'Always extract the smallest head', zh: '永遠取出最小的串列頭' }
   ]
 }

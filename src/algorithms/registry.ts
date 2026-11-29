@@ -6,14 +6,19 @@ import { graphComplexity, graphPseudocode } from './graph'
 import type { GraphAlgorithm } from './graph'
 import { dpComplexity, dpPseudocode } from './dp'
 import type { DPAlgorithm } from './dp'
+import { PSEUDOCODE as dsPseudocode } from '../structures/ds'
+import type { StructId } from '../structures/ds'
 
-export type Category = 'sorting' | 'searching' | 'graph' | 'dp'
-export type ModuleId = Algorithm | SearchAlgorithm | GraphAlgorithm | DPAlgorithm
+export type Section = 'algorithms' | 'structures'
+export type Category = 'sorting' | 'searching' | 'graph' | 'dp' | 'linear' | 'hashing' | 'trees'
+export type ModuleId = Algorithm | SearchAlgorithm | GraphAlgorithm | DPAlgorithm | StructId
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced'
-export type Complexity = { best: string; average: string; worst: string; space: string }
+// Ordered label -> cost. Algorithms use best/average/worst/space; structures list their operations.
+export type Complexity = Record<string, string>
 
 export type ModuleDef = {
   id: ModuleId
+  section: Section
   category: Category
   en: string
   zh: string
@@ -24,21 +29,31 @@ export type ModuleDef = {
   difficulty: Difficulty
 }
 
-export const categories: { id: Category; en: string; zh: string }[] = [
-  { id: 'sorting', en: 'SORTING', zh: '排序演算法' },
-  { id: 'searching', en: 'SEARCHING', zh: '搜尋演算法' },
-  { id: 'graph', en: 'GRAPH ALGORITHMS', zh: '圖形演算法' },
-  { id: 'dp', en: 'DYNAMIC PROGRAMMING', zh: '動態規劃' }
+export const categories: { id: Category; en: string; zh: string; section: Section }[] = [
+  { id: 'sorting', en: 'SORTING', zh: '排序演算法', section: 'algorithms' },
+  { id: 'searching', en: 'SEARCHING', zh: '搜尋演算法', section: 'algorithms' },
+  { id: 'graph', en: 'GRAPH ALGORITHMS', zh: '圖形演算法', section: 'algorithms' },
+  { id: 'dp', en: 'DYNAMIC PROGRAMMING', zh: '動態規劃', section: 'algorithms' },
+  { id: 'linear', en: 'LINEAR STRUCTURES', zh: '線性結構', section: 'structures' },
+  { id: 'hashing', en: 'HASHING', zh: '雜湊', section: 'structures' },
+  { id: 'trees', en: 'TREES', zh: '樹', section: 'structures' }
 ]
 
+export const COMPLEXITY_LABELS: Record<string, [string, string]> = {
+  best: ['BEST', '最佳'], average: ['AVG', '平均'], worst: ['WORST', '最差'], space: ['SPACE', '空間'],
+  access: ['ACCESS', '存取'], search: ['SEARCH', '搜尋'], insert: ['INSERT', '插入'], delete: ['DELETE', '刪除'],
+  prepend: ['PREPEND', '前插'], append: ['APPEND', '後插'], push: ['PUSH', '推入'], pop: ['POP', '彈出'], peek: ['PEEK', '查看'],
+  enqueue: ['ENQUEUE', '入列'], dequeue: ['DEQUEUE', '出列'], extract: ['EXTRACT', '取出']
+}
+
 const sort = (id: Algorithm, en: string, zh: string): Omit<ModuleDef, 'difficulty'> =>
-  ({ id, category: 'sorting', en, zh, tagEn: 'COMPARISON-BASED SORTING', tagZh: '比較式排序', complexity: sortComplexity[id], pseudocode: sortPseudocode[id] })
+  ({ id, section: 'algorithms', category: 'sorting', en, zh, tagEn: 'COMPARISON-BASED SORTING', tagZh: '比較式排序', complexity: sortComplexity[id], pseudocode: sortPseudocode[id] })
 const search = (id: SearchAlgorithm, en: string, zh: string, tagEn: string, tagZh: string): Omit<ModuleDef, 'difficulty'> =>
-  ({ id, category: 'searching', en, zh, tagEn, tagZh, complexity: searchComplexity[id], pseudocode: searchPseudocode[id] })
+  ({ id, section: 'algorithms', category: 'searching', en, zh, tagEn, tagZh, complexity: searchComplexity[id], pseudocode: searchPseudocode[id] })
 const graph = (id: GraphAlgorithm, en: string, zh: string, tagEn: string, tagZh: string): Omit<ModuleDef, 'difficulty'> =>
-  ({ id, category: 'graph', en, zh, tagEn, tagZh, complexity: graphComplexity[id], pseudocode: graphPseudocode[id] })
+  ({ id, section: 'algorithms', category: 'graph', en, zh, tagEn, tagZh, complexity: graphComplexity[id], pseudocode: graphPseudocode[id] })
 const dp = (id: DPAlgorithm, en: string, zh: string, tagEn: string, tagZh: string): Omit<ModuleDef, 'difficulty'> =>
-  ({ id, category: 'dp', en, zh, tagEn, tagZh, complexity: dpComplexity[id], pseudocode: dpPseudocode[id] })
+  ({ id, section: 'algorithms', category: 'dp', en, zh, tagEn, tagZh, complexity: dpComplexity[id], pseudocode: dpPseudocode[id] })
 
 export const difficulties: { id: Difficulty; en: string; zh: string }[] = [
   { id: 'beginner', en: 'BEGINNER', zh: '入門' },
@@ -46,11 +61,16 @@ export const difficulties: { id: Difficulty; en: string; zh: string }[] = [
   { id: 'advanced', en: 'ADVANCED', zh: '進階' }
 ]
 
+const ds = (id: StructId, category: Category, en: string, zh: string, tagEn: string, tagZh: string, complexity: Complexity): Omit<ModuleDef, 'difficulty'> =>
+  ({ id, section: 'structures', category, en, zh, tagEn, tagZh, complexity, pseudocode: dsPseudocode[id] })
+
 const DIFFICULTY: Record<ModuleId, Difficulty> = {
   bubble: 'beginner', selection: 'beginner', insertion: 'beginner', merge: 'intermediate',
   linear: 'beginner', binary: 'intermediate', jump: 'intermediate',
   bfs: 'intermediate', dfs: 'intermediate', dijkstra: 'advanced',
-  fib: 'beginner', knapsack: 'advanced', lcs: 'advanced'
+  fib: 'beginner', knapsack: 'advanced', lcs: 'advanced',
+  array: 'beginner', linkedlist: 'intermediate', stack: 'beginner', queue: 'beginner',
+  hashtable: 'intermediate', bst: 'advanced', heap: 'intermediate'
 }
 
 const base: Omit<ModuleDef, 'difficulty'>[] = [
@@ -66,10 +86,19 @@ const base: Omit<ModuleDef, 'difficulty'>[] = [
   graph('dijkstra', "Dijkstra's Shortest Path", 'Dijkstra 最短路徑', 'WEIGHTED / PRIORITY QUEUE', '加權 / 優先佇列'),
   dp('fib', 'Fibonacci (Tabulation)', '費氏數列（表格法）', '1D TABLE', '一維表格'),
   dp('knapsack', '0/1 Knapsack', '0/1 背包問題', '2D TABLE / OPTIMIZATION', '二維表格 / 最佳化'),
-  dp('lcs', 'Longest Common Subsequence', '最長共同子序列', '2D TABLE / STRINGS', '二維表格 / 字串')
+  dp('lcs', 'Longest Common Subsequence', '最長共同子序列', '2D TABLE / STRINGS', '二維表格 / 字串'),
+  ds('array', 'linear', 'Array', '陣列', 'CONTIGUOUS / INDEXED', '連續記憶體 / 索引', { access: 'O(1)', search: 'O(n)', insert: 'O(n)', delete: 'O(n)' }),
+  ds('linkedlist', 'linear', 'Linked List', '鏈結串列', 'NODES + POINTERS', '節點 + 指標', { access: 'O(n)', search: 'O(n)', prepend: 'O(1)', append: 'O(n)' }),
+  ds('stack', 'linear', 'Stack', '堆疊', 'LIFO / LAST IN, FIRST OUT', '後進先出', { push: 'O(1)', pop: 'O(1)', peek: 'O(1)', space: 'O(n)' }),
+  ds('queue', 'linear', 'Queue', '佇列', 'FIFO / CIRCULAR BUFFER', '先進先出 / 環形緩衝', { enqueue: 'O(1)', dequeue: 'O(1)', peek: 'O(1)', space: 'O(n)' }),
+  ds('hashtable', 'hashing', 'Hash Table', '雜湊表', 'SEPARATE CHAINING', '鏈結法', { search: 'O(1)', insert: 'O(1)', delete: 'O(1)', worst: 'O(n)' }),
+  ds('bst', 'trees', 'Binary Search Tree', '二元搜尋樹', 'LEFT < NODE < RIGHT', '左 < 節點 < 右', { search: 'O(log n)', insert: 'O(log n)', delete: 'O(log n)', worst: 'O(n)' }),
+  ds('heap', 'trees', 'Binary Heap', '二元堆積', 'MIN-HEAP / COMPLETE TREE', '最小堆積 / 完全樹', { peek: 'O(1)', insert: 'O(log n)', extract: 'O(log n)', space: 'O(n)' })
 ]
 
 export const modules: ModuleDef[] = base.map(m => ({ ...m, difficulty: DIFFICULTY[m.id] }))
 
 export const byCategory = (c: Category) => modules.filter(m => m.category === c)
+export const bySection = (s: Section) => modules.filter(m => m.section === s)
+export const sectionCategories = (s: Section) => categories.filter(c => c.section === s)
 export const getModule = (id: ModuleId) => modules.find(m => m.id === id)!

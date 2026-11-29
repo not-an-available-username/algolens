@@ -1,9 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Code2, Plus, Shuffle, Volume2, VolumeX, X } from 'lucide-react'
-import { beep, chime, pitch, readPref, trackIds, unlockAudio, writePref } from './fx'
+import { beep, chime, pitch, readPref, trackIds, unlockAudio, useNarrow, writePref } from './fx'
 import Typewriter from './Typewriter'
 import DotField from './DotField'
 import Practice from './Practice'
+import { DSInput, DSView } from './StructureView'
+import { STAT_LABELS, generateDSSteps, parseProgram, DEFAULTS as DS_DEFAULTS } from '../structures/ds'
+import type { DSStep, StructId } from '../structures/ds'
 import { generateSteps } from '../algorithms/sorting'
 import type { Algorithm, Step as SortStep } from '../algorithms/sorting'
 import { generateSearchSteps } from '../algorithms/searching'
@@ -12,24 +15,13 @@ import { DEFAULT_GRAPH_TEXT, generateGraphSteps, parseGraph, randomGraphText } f
 import type { Graph, GraphAlgorithm, GraphStep } from '../algorithms/graph'
 import { DEFAULT_ITEMS, DP_LIMITS, generateDPSteps, randomItems, randomString } from '../algorithms/dp'
 import type { DPAlgorithm, DPStep, Item } from '../algorithms/dp'
-import { byCategory, categories } from '../algorithms/registry'
+import { COMPLEXITY_LABELS, byCategory, sectionCategories } from '../algorithms/registry'
 import type { ModuleDef } from '../algorithms/registry'
 
 type T = (en: string, zh: string) => string
 type AnyStep = { line: number; description: string }
 const DEFAULT_ARRAY = '32, 24, 77, 35, 49, 64, 53, 89, 42'
 const SPEED_MIN = 80, SPEED_MAX = 1200
-function useNarrow() {
-  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 620px)').matches)
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 620px)')
-    const update = () => setNarrow(mq.matches)
-    update()
-    mq.addEventListener('change', update)
-    return () => mq.removeEventListener('change', update)
-  }, [])
-  return narrow
-}
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export default function Visualizer({ mod, t, zh, light, onLibrary }: { mod: ModuleDef; t: T; zh: boolean; light: boolean; onLibrary: () => void }) {
@@ -52,6 +44,12 @@ export default function Visualizer({ mod, t, zh, light, onLibrary }: { mod: Modu
   const [ejecting, setEjecting] = useState(false)
   const [reportOpen, setReportOpen] = useState(true)
   const playMs = useRef(0)
+  const isDS = mod.section === 'structures'
+  const sid = mod.id as StructId
+  const [dsInit, setDsInit] = useState(() => isDS ? DS_DEFAULTS[sid].init : '')
+  const [dsProg, setDsProg] = useState(() => isDS ? DS_DEFAULTS[sid].program : '')
+  const [pendingOp, setPendingOp] = useState<number | null>(null)
+  const dsErrors = useMemo(() => isDS ? parseProgram(sid, dsProg).errors : [], [isDS, sid, dsProg])
 
   const parsed = useMemo(() => values.split(',').map(v => Number(v.trim())).filter(v => values.trim() !== '' && Number.isFinite(v)), [values])
   const arr = parsed.length >= 2 ? parsed.slice(0, 100) : [5, 2]
@@ -61,19 +59,21 @@ export default function Visualizer({ mod, t, zh, light, onLibrary }: { mod: Modu
   const graphStart = parsedGraph.nodes.some(n => n.id === start) ? start : parsedGraph.nodes[0].id
 
   const steps: AnyStep[] = useMemo(() => {
+    if (mod.section === 'structures') return generateDSSteps(mod.id as StructId, dsInit, dsProg)
     switch (mod.category) {
       case 'sorting': return generateSteps(arr, mod.id as Algorithm)
       case 'searching': return generateSearchSteps(arr, Number(target) || 0, mod.id as SearchAlgorithm)
       case 'graph': return generateGraphSteps(parsedGraph, graphStart, mod.id as GraphAlgorithm)
-      case 'dp': return generateDPSteps(mod.id as DPAlgorithm, { n: fibN, f0: Number(f0) || 0, f1: Number(f1) || 0, items, capacity, x: strX.replace(/\s/g, ''), y: strY.replace(/\s/g, '') })
+      default: return generateDPSteps(mod.id as DPAlgorithm, { n: fibN, f0: Number(f0) || 0, f1: Number(f1) || 0, items, capacity, x: strX.replace(/\s/g, ''), y: strY.replace(/\s/g, '') })
     }
-  }, [mod, values, target, parsedGraph, graphStart, fibN, f0, f1, items, capacity, strX, strY]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mod, values, target, parsedGraph, graphStart, fibN, f0, f1, items, capacity, strX, strY, dsInit, dsProg]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const at = Math.min(step, steps.length - 1)
   const current = steps[at]
   const done = steps.length > 1 && step >= steps.length - 1
   const ids = useMemo(() => mod.category === 'sorting' ? trackIds((steps as SortStep[]).map(s => s.array)) : null, [steps, mod.category])
   const marks = useMemo(() => steps.map((st, i): string => {
+    if (mod.section === 'structures') { const d = st as DSStep; return i > 0 && d.op !== (steps[i - 1] as DSStep).op && d.opText !== 'done' ? ((steps as DSStep[]).some(x => x.op === d.op && x.mark === 'err') ? 'err' : 'op') : '' }
     if (mod.category === 'sorting') return (st as SortStep).swapped.length ? 'swap' : ''
     if (mod.category === 'searching') return (st as SearchStep).found !== null ? 'find' : ''
     if (mod.category === 'graph') return i > 0 && (st as GraphStep).visited.length > (steps[i - 1] as GraphStep).visited.length ? 'visit' : ''
@@ -81,6 +81,22 @@ export default function Visualizer({ mod, t, zh, light, onLibrary }: { mod: Modu
   }), [steps, mod.category])
   const counters = useMemo(() => countersFor(mod, steps), [mod, steps])
   const [cA, cB] = counters.values[at] ?? [0, 0]
+  // Slide animations only for single steps; scrubbing or jumping just redraws.
+  const prevAt = useRef(at)
+  const animate = Math.abs(at - prevAt.current) <= 1
+  useEffect(() => { prevAt.current = at })
+  // A one-tap operation was appended: jump to its first step and play it.
+  useEffect(() => {
+    if (pendingOp === null) return
+    const k = steps.findIndex(st => (st as DSStep).op === pendingOp)
+    setPendingOp(null)
+    if (k >= 0) { setStep(k); setPlaying(true) }
+  }, [steps, pendingOp])
+  const runQuick = (opText: string) => {
+    const n = parseProgram(sid, dsProg).ops.length
+    setDsProg(p => p.trim() ? `${p.trim().replace(/[,;]\s*$/, '')}, ${opText}` : opText)
+    setPendingOp(n)
+  }
 
   const go = (next: number) => { setStep(Math.max(0, Math.min(steps.length - 1, next))); setPlaying(false) }
   const reset = () => { setStep(0); setPlaying(false); playMs.current = 0 }
@@ -132,7 +148,13 @@ export default function Visualizer({ mod, t, zh, light, onLibrary }: { mod: Modu
   useEffect(() => {
     if (!soundOn) return
     if (done) { chime(); return }
-    if (mod.category === 'sorting' || mod.category === 'searching') {
+    if (isDS) {
+      const st = current as DSStep
+      const all = [...(st.slots ?? []), ...(st.nodes ?? []), ...(st.buckets ?? []).flat(), ...(st.tree ?? [])].filter(Boolean) as { id: number; v: string }[]
+      const hot = all.find(x => st.tones[x.id] && st.tones[x.id] !== 'path')
+      if (hot) { const v = Number(hot.v); beep(Number.isFinite(v) ? pitch(Math.abs(v), 100) : 300 + (hot.v.length * 97) % 600, { type: st.tones[hot.id] === 'bad' ? 'square' : 'triangle', vol: .04 }) }
+      else if (st.mark === 'err') beep(140, { type: 'square', vol: .05, dur: .18 })
+    } else if (mod.category === 'sorting' || mod.category === 'searching') {
       const st = current as SortStep & SearchStep
       const max = Math.max(1, ...st.array)
       const idx = mod.category === 'sorting' ? st.comparing : st.checking
@@ -148,11 +170,12 @@ export default function Visualizer({ mod, t, zh, light, onLibrary }: { mod: Modu
   }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
   const toggleSound = () => { const v = !soundOn; if (v) { unlockAudio(); beep(660, { vol: .04 }) } setSoundOn(v); writePref('algolens-sound', v) }
 
-  const cat = categories.find(c => c.id === mod.category)!
-  const catIndex = categories.indexOf(cat) + 1
+  const sectionCats = sectionCategories(mod.section)
+  const cat = sectionCats.find(c => c.id === mod.category)!
+  const catIndex = sectionCats.indexOf(cat) + 1
   const modIndex = byCategory(mod.category).findIndex(m => m.id === mod.id) + 1
   const name = zh ? mod.zh : mod.en
-  const path = `/algorithms/${mod.category}/${mod.id}.vis`
+  const path = `/${mod.section}/${mod.category}/${mod.id}.vis`
   const status = done ? t('[DONE]', '[完成]') : playing ? t('[RUNNING]', '[執行中]') : step > 0 ? t('[PAUSED]', '[暫停]') : t('[LOADED]', '[已載入]')
 
   return <main className="workspace visualizer-page page-enter">
@@ -162,7 +185,7 @@ export default function Visualizer({ mod, t, zh, light, onLibrary }: { mod: Modu
         <div className={`crt-inner ${ejecting ? 'ejecting' : ''}`}>
           <div className="load-screen" aria-hidden="true"><span>&gt; load {path}</span><i /></div>
           <div className="lib-strip">
-            <div><span className="pulse-dot" /><b>RUN: <span className="path-dir">/ALGORITHMS/{mod.category.toUpperCase()}/</span>{mod.id.toUpperCase()}.VIS</b><span className="sep">|</span><span>{t('STEP', '步驟')} <em>{step + 1}</em>/{steps.length}</span><span className="sep hide-sm">|</span><span className="hide-sm">{counters.labels[0]} <em>{cA}</em></span><span className="sep hide-sm">|</span><span className="hide-sm">{counters.labels[1]} <em>{cB}</em></span></div>
+            <div><span className="pulse-dot" /><b>RUN: <span className="path-dir">/{mod.section.toUpperCase()}/{mod.category.toUpperCase()}/</span>{mod.id.toUpperCase()}.VIS</b><span className="sep">|</span><span>{t('STEP', '步驟')} <em>{step + 1}</em>/{steps.length}</span><span className="sep hide-sm">|</span><span className="hide-sm">{counters.labels[0]} <em>{cA}</em></span><span className="sep hide-sm">|</span><span className="hide-sm">{counters.labels[1]} <em>{cB}</em></span></div>
             <div className="hide-sm"><span>STATUS: <b>{status}</b></span></div>
           </div>
 
@@ -179,12 +202,13 @@ export default function Visualizer({ mod, t, zh, light, onLibrary }: { mod: Modu
 
             <div className="visual-grid">
               <div className="vis-main">
-                <section className="panel chart-panel" data-id={`RASTER_${mod.category === 'graph' ? 'GRAPH' : mod.category === 'dp' ? 'TABLE' : 'ARR'}`}>
+                <section className="panel chart-panel" data-id={`RASTER_${isDS ? 'MEM' : mod.category === 'graph' ? 'GRAPH' : mod.category === 'dp' ? 'TABLE' : 'ARR'}`}>
                   {done && reportOpen && <RunReport mod={mod} steps={steps} counters={counters} playMs={playMs.current} t={t} graph={parsedGraph} n={arr.length} onClose={() => setReportOpen(false)} />}
                   {mod.category === 'sorting' && <SortView s={current as SortStep} t={t} algo={mod.id as Algorithm} ids={ids?.[at]} done={done} />}
                   {mod.category === 'searching' && <SearchView s={current as SearchStep} t={t} target={Number(target) || 0} algo={mod.id as SearchAlgorithm} />}
                   {mod.category === 'graph' && <GraphView s={current as GraphStep} t={t} algo={mod.id as GraphAlgorithm} graph={graph} onMove={(id, p) => setPosOverride(o => ({ ...o, [id]: p }))} />}
                   {mod.category === 'dp' && <DPView s={current as DPStep} t={t} />}
+                  {isDS && <DSView id={sid} s={current as DSStep} stepKey={at} animate={animate} t={t} />}
                   <TermLog steps={steps} step={at} onSeek={i => { setPlaying(false); setStep(i) }} t={t} />
                 </section>
               </div>
@@ -222,12 +246,14 @@ export default function Visualizer({ mod, t, zh, light, onLibrary }: { mod: Modu
                     <label className="field-label">{t('CAPACITY', '容量')} <small>1 – {DP_LIMITS.capacity}</small><b className="field-value">{capacity}</b></label>
                     <input className="range-input" type="range" min={1} max={DP_LIMITS.capacity} value={capacity} onChange={e => edit(setCapacity)(Number(e.target.value))} />
                   </>}
+                  {isDS && <DSInput id={sid} init={dsInit} program={dsProg} errors={dsErrors} t={t}
+                    onInit={edit(setDsInit)} onProgram={edit(setDsProg)} onQuick={runQuick} />}
                   {mod.id === 'lcs' && <>
                     <label className="field-label">{t('STRING X', '字串 X')} <small>{t('MAX', '最多')} {DP_LIMITS.str}</small></label><input className="text-input" value={strX} maxLength={DP_LIMITS.str} onChange={e => edit(setStrX)(e.target.value)} />
                     <label className="field-label">{t('STRING Y', '字串 Y')} <small>{t('MAX', '最多')} {DP_LIMITS.str}</small></label><input className="text-input" value={strY} maxLength={DP_LIMITS.str} onChange={e => edit(setStrY)(e.target.value)} />
                     <div className="input-actions"><button onClick={() => { edit(setStrX)(randomString(6 + Math.floor(Math.random() * 5))); setStrY(randomString(6 + Math.floor(Math.random() * 5))) }}><Shuffle size={12} /> {t('RANDOMIZE', '隨機產生')}</button><button onClick={() => { edit(setStrX)(strY); setStrY(strX) }}>{t('SWAP X / Y', '交換 X / Y')}</button><button onClick={() => { edit(setStrX)('ABCBDAB'); setStrY('BDCABA') }}>{t('DEFAULT', '預設值')}</button></div>
                   </>}
-                  <div className="complexity-grid">{Object.entries(mod.complexity).map(([k, v]) => <div key={k}><small>{k.toUpperCase()}</small><strong>{v}</strong></div>)}</div>
+                  <div className="complexity-grid">{Object.entries(mod.complexity).map(([k, v]) => <div key={k}><small>{COMPLEXITY_LABELS[k] ? t(...COMPLEXITY_LABELS[k]) : k.toUpperCase()}</small><strong>{v}</strong></div>)}</div>
                 </section>
               </div>
             </div>
@@ -254,6 +280,7 @@ type Counters = { labels: [string, string]; values: [number, number][] }
 function countersFor(mod: ModuleDef, steps: AnyStep[]): Counters {
   let a = 0, b = 0
   const values: [number, number][] = []
+  if (mod.section === 'structures') return { labels: STAT_LABELS[mod.id as StructId], values: (steps as DSStep[]).map(st => st.stat) }
   if (mod.category === 'sorting') {
     for (const s of steps as SortStep[]) {
       if (s.swapped.length) b++
@@ -333,19 +360,19 @@ function Knob({ t, value, onChange }: { t: T; value: number; onChange: (ms: numb
 // ---------- debugger-style pseudocode ----------
 function CodePanel({ lines, steps, step, t }: { lines: string[]; steps: AnyStep[]; step: number; t: T }) {
   const heat = new Array(lines.length).fill(0)
-  for (let k = 0; k < 6 && step - k >= 0; k++) { const l = steps[step - k].line; heat[l] = Math.max(heat[l], 1 - k / 6) }
+  for (let k = 0; k < 6 && step - k >= 0; k++) { const l = steps[step - k].line; if (l >= 0) heat[l] = Math.max(heat[l], 1 - k / 6) }
   const hits = new Array(lines.length).fill(0)
-  for (let i = 0; i <= step; i++) hits[steps[i].line]++
+  for (let i = 0; i <= step; i++) if (steps[i].line >= 0) hits[steps[i].line]++
   const cur = steps[step].line
   return <section className="panel code-panel debugger" data-id="ROM_LISTING">
     <div className="panel-heading"><span><Code2 size={13} /> <Typewriter text={t('PSEUDOCODE', '偽程式碼')} speed={30} holdCursor={900} /></span><span className="panel-tag">{t('TRACE', '追蹤')}</span></div>
-    <div className="code-lines">{lines.map((line, i) => <div key={i} className={`code-line ${cur === i ? 'active-line' : ''}`} style={{ ['--heat' as string]: heat[i] }}>
+    <div className="code-lines">{lines.map((line, i) => <div key={i} className={`code-line ${cur === i ? 'active-line' : ''} ${line.startsWith('//') ? 'comment' : ''}`} style={{ ['--heat' as string]: heat[i] }}>
       <span className="gutter">{cur === i ? <b className="pc">▶</b> : null}</span>
       <span className="ln">{String(i + 1).padStart(2, '0')}</span>
       <code>{line}</code>
       <span className="hits">{hits[i] ? `×${hits[i]}` : ''}</span>
     </div>)}</div>
-    <div className="panel-foot">PC → {t('LINE', '行')} {String(cur + 1).padStart(2, '0')}</div>
+    <div className="panel-foot">PC → {cur < 0 ? t('IDLE', '閒置') : `${t('LINE', '行')} ${String(cur + 1).padStart(2, '0')}`}</div>
   </section>
 }
 
@@ -354,6 +381,7 @@ type Watch = { k: string; v: string; prev?: string }
 function watchVars(mod: ModuleDef, steps: AnyStep[], i: number, target: number): Watch[] {
   const one = (k: number): Watch[] => {
     const s = steps[Math.max(0, k)]
+    if (mod.section === 'structures') return (s as DSStep).vars.map(([key, v]) => ({ k: key, v }))
     if (mod.category === 'sorting') {
       const st = s as SortStep, [single, first, second] = SORT_NAMES[mod.id as Algorithm]
       const out: Watch[] = [{ k: 'n', v: String(st.array.length) }]
@@ -390,9 +418,9 @@ function watchVars(mod: ModuleDef, steps: AnyStep[], i: number, target: number):
 function WatchPanel({ vars, t }: { vars: Watch[]; t: T }) {
   return <section className="panel watch-panel" data-id="WATCH">
     <div className="panel-heading"><span><Typewriter text={t('WATCH', '監看變數')} speed={30} holdCursor={900} /></span><span className="panel-tag">{t('LIVE', '即時')}</span></div>
-    <div className="watch-grid">{vars.map(w => {
+    <div className="watch-grid">{vars.map((w, i) => {
       const changed = w.prev !== undefined && w.prev !== w.v
-      return <div className={`watch-row ${changed ? 'chg' : ''}`} key={w.k + '=' + w.v}>
+      return <div className={`watch-row ${changed ? 'chg' : ''}`} key={i + ':' + w.k + '=' + w.v}>
         <span className="wk">{w.k}</span><span className="weq">=</span><span className="wv">{w.v}</span>
       </div>
     })}</div>
@@ -443,7 +471,15 @@ function RunReport({ mod, steps, counters, playMs, t, graph, n, onClose }: { mod
 function whyNote(mod: ModuleDef, d: { n: number; a: number; b: number; steps: number; graph: Graph; last: AnyStep }, t: T) {
   const n = d.n, pairs = n * (n - 1) / 2, log = Math.max(1, Math.ceil(Math.log2(n + 1)))
   const V = d.graph.nodes.length, E = d.graph.edges.length
+  const ops = Math.max(0, (d.last as DSStep).op ?? 0)
   switch (mod.id) {
+    case 'array': return t(`${d.a} reads by index, each O(1). The ${d.b} shifts came from inserting or deleting away from the end — the price of keeping elements side by side.`, `${d.a} 次索引讀取，各為 O(1)。${d.b} 次移位來自在中間插入或刪除——這是保持元素連續的代價。`)
+    case 'linkedlist': return t(`${d.a} node visits but only ${d.b} pointer changes: relinking is O(1), finding the right spot is the O(n) part.`, `走訪 ${d.a} 個節點，但只改了 ${d.b} 個指標：重新連結是 O(1)，找位置才是 O(n)。`)
+    case 'stack': return t(`${d.a} pushes and ${d.b} pops over ${ops} operations, each touching only the top — O(1) no matter how full the stack is.`, `${ops} 個操作中有 ${d.a} 次推入、${d.b} 次彈出，都只碰頂端——無論多滿都是 O(1)。`)
+    case 'queue': return t(`${d.a} in, ${d.b} out, and nothing ever shifted: front and rear just walk around the ring.`, `${d.a} 次入列、${d.b} 次出列，從未移動元素：front 與 rear 只是繞著環走。`)
+    case 'hashtable': return t(`${d.a} hashes led to just ${d.b} key comparisons — each lookup jumps straight to one short chain instead of scanning every key.`, `${d.a} 次雜湊只需 ${d.b} 次鍵比較——每次查找直接跳到一條短鏈，而非掃描全部鍵。`)
+    case 'bst': return t(`${d.a} comparisons in total. Each operation costs the length of one root-to-leaf path (height now ${d.b}); insert values in sorted order and the tree degrades into a list.`, `共 ${d.a} 次比較。每個操作的成本是一條從根到葉的路徑長度（目前高度 ${d.b}）；依序插入已排序的值，樹會退化成串列。`)
+    case 'heap': return t(`${d.b} swaps for ${d.a} comparisons: insert and extract each walk a single path, at most log₂ n levels.`, `${d.a} 次比較、${d.b} 次交換：插入與取出都只走一條路徑，最多 log₂ n 層。`)
     case 'bubble': return t(`n=${n}: up to n(n-1)/2 = ${pairs} compares. Each swap fixes one out-of-order pair, so ${d.b} swaps = ${d.b} inversions in your input.`, `n=${n}：最多 n(n-1)/2 = ${pairs} 次比較。每次交換修正一組逆序對，共 ${d.b} 次。`)
     case 'selection': return t(`Selection always scans the rest of the array: n(n-1)/2 = ${pairs} compares no matter the order, but at most n-1 = ${n - 1} swaps.`, `選擇排序無論順序都要 n(n-1)/2 = ${pairs} 次比較，但最多只交換 n-1 = ${n - 1} 次。`)
     case 'insertion': return t(`Each value slides left past every larger value before it: ${d.b} shifts. Nearly-sorted input means few shifts — that's why best case is O(n).`, `每個值向左移過比它大的值：共 ${d.b} 次移動。接近排序的輸入移動很少，所以最佳為 O(n)。`)
@@ -651,6 +687,7 @@ function DPView({ s, t }: { s: DPStep; t: T }) {
 }
 
 function finishText(category: string, st: AnyStep, t: T) {
+  if (category === 'linear' || category === 'hashing' || category === 'trees') return `${t('PROGRAM COMPLETE', '程式完成')} · ${Math.max(0, (st as DSStep).op)} ${t('OPS', '個操作')}`
   if (category === 'sorting') return t('SORTED', '排序完成')
   if (category === 'searching') { const f = (st as SearchStep).found; return f !== null ? `${t('FOUND @', '找到 @')} ${f}` : t('NOT FOUND', '未找到') }
   if (category === 'graph') return t('TRAVERSAL DONE', '走訪完成')
@@ -665,7 +702,7 @@ function Timeline({ step, total, marks, t, category, onSeek }: { step: number; t
     onSeek(Math.round(Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * (total - 1)))
   }
   const pct = (i: number) => (total <= 1 ? 0 : (i / (total - 1)) * 100)
-  const markName = category === 'sorting' ? t('SWAPS', '交換') : category === 'searching' ? t('FOUND', '找到') : category === 'graph' ? t('VISITS', '走訪') : t('FILLS', '填表')
+  const markName = category === 'sorting' ? t('SWAPS', '交換') : category === 'searching' ? t('FOUND', '找到') : category === 'graph' ? t('VISITS', '走訪') : category === 'dp' ? t('FILLS', '填表') : t('OPS', '操作')
   const ticks = marks.map((m, i) => (m ? i : -1)).filter(i => i >= 0)
   return <div className="timeline-row">
     <div className="timeline" ref={ref} role="slider" aria-label={t('Step timeline', '步驟時間軸')} aria-valuemin={1} aria-valuemax={total} aria-valuenow={step + 1} tabIndex={-1}
