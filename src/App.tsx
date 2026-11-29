@@ -67,7 +67,7 @@ export default function App() {
       <Library key={section} section={section} t={t} zh={zh} light={lightMode} powerOn={powerOn} returnTo={returnTo} onOpen={open} />
     </main>}
 
-    {page === 'visualizer' && <Visualizer key={moduleId} mod={getModule(moduleId)} t={t} zh={zh} light={lightMode} onLibrary={() => { setSection(getModule(moduleId).section); setPage('library') }} />}
+    {page === 'visualizer' && <Visualizer key={moduleId} mod={getModule(moduleId)} t={t} zh={zh} light={lightMode} onLibrary={() => { setSection(getModule(moduleId).section); setPage('library') }} onOpen={open} />}
 
     <footer className="global-footer"><span>ALGOLENS // {t('ALGORITHM VISUALIZER', '演算法視覺化工具')}</span></footer>
   </div>

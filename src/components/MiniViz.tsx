@@ -28,7 +28,9 @@ const SORT_INPUT: Record<Algorithm, number[]> = {
   bubble: [6, 2, 9, 4, 7, 1, 8, 3, 10, 5],
   selection: [8, 3, 10, 1, 6, 9, 2, 7, 4, 5],
   insertion: [4, 9, 2, 7, 1, 10, 5, 8, 3, 6],
-  merge: [7, 2, 10, 5, 1, 8, 3, 9, 6, 4]
+  merge: [7, 2, 10, 5, 1, 8, 3, 9, 6, 4],
+  quick: [6, 9, 3, 10, 1, 7, 4, 8, 2, 5],
+  heapsort: [5, 8, 2, 10, 4, 7, 1, 9, 3, 6]
 }
 const SEARCH_INPUT = [2, 5, 7, 11, 14, 18, 21, 25, 29, 33, 38, 42]
 
@@ -75,7 +77,7 @@ function dsPainter(id: StructId): Painter {
     frames: steps.length,
     paint: (g, f) => {
       const s = steps[f]
-      if (id === 'array' || id === 'queue') {
+      if (id === 'array' || id === 'queue' || id === 'deque') {
         const slots = s.slots!, n = slots.length, w = Math.floor(g.cols / n)
         const h = Math.max(3, Math.floor(g.rows * .42)), y = Math.floor((g.rows - h) / 2), x0 = Math.floor((g.cols - w * n) / 2)
         slots.forEach((it, i) => {
@@ -106,7 +108,7 @@ function dsPainter(id: StructId): Painter {
           rect(g, 1, y, 3, rowsPer - 1, s.slotTones[b] ? 4 : 1)
           chain.forEach((e, k) => rect(g, 6 + k * 7, y, 5, rowsPer - 1, lvl(s, e.id)))
         })
-      } else if (id === 'bst') tree(g, s, s.tree!)
+      } else if (s.tree) tree(g, s, s.tree)
       else {
         const a = s.slots!.filter(Boolean) as { id: number }[], lay = heapLayout(a.length)
         tree(g, s, a.map((it, k) => ({ id: it.id, x: lay[k].x, depth: lay[k].depth, parent: lay[k].parent === null ? null : a[lay[k].parent!].id })))
@@ -170,7 +172,7 @@ function makePainter(id: ModuleId, category: string): Painter {
       }
     }
   }
-  const steps: DPStep[] = generateDPSteps(id as DPAlgorithm, { n: 11, f0: 0, f1: 1, items: [{ w: 1, v: 1 }, { w: 3, v: 4 }, { w: 4, v: 5 }, { w: 5, v: 7 }], capacity: 8, x: 'ABCBD', y: 'BDCAB' })
+  const steps: DPStep[] = generateDPSteps(id as DPAlgorithm, { n: 11, f0: 0, f1: 1, items: [{ w: 1, v: 1 }, { w: 3, v: 4 }, { w: 4, v: 5 }, { w: 5, v: 7 }], capacity: 8, x: 'ABCBD', y: 'BDCAB', coins: [1, 3, 4], amount: 10 })
   return {
     frames: steps.length,
     paint: (g, f) => {
@@ -179,7 +181,7 @@ function makePainter(id: ModuleId, category: string): Painter {
       if (R === 1) {
         // 1D table: cells with a bar showing the value's size
         const vals = s.table[0]
-        barsPainter(vals.map(v => v === null ? 0 : Math.max(1, v)), i => {
+        barsPainter(vals.map(v => v === null || v === Infinity ? 0 : Math.max(1, v)), i => {
           if (s.active && s.active[1] === i) return 4
           if (isDep(0, i)) return 3
           return vals[i] === null ? 0 : 2

@@ -126,5 +126,65 @@ export const practice: Record<ModuleId, Problem[]> = {
     { num: 703, title: 'Kth Largest Element in a Stream', slug: 'kth-largest-element-in-a-stream', rating: 'easy', en: 'A heap that holds only k items', zh: '只保留 k 個元素的堆積' },
     { num: 347, title: 'Top K Frequent Elements', slug: 'top-k-frequent-elements', rating: 'medium', en: 'Count first, then keep the best k in a heap', zh: '先計數，再用堆積保留前 k 名' },
     { num: 23, title: 'Merge k Sorted Lists', slug: 'merge-k-sorted-lists', rating: 'hard', en: 'Always extract the smallest head', zh: '永遠取出最小的串列頭' }
+  ],
+  quick: [
+    { num: 905, title: 'Sort Array By Parity', slug: 'sort-array-by-parity', rating: 'easy', en: 'One partition pass, like the inner loop', zh: '一次分割，就像內層迴圈' },
+    { num: 75, title: 'Sort Colors', slug: 'sort-colors', rating: 'medium', en: 'Partition into three zones at once', zh: '一次分成三個區域' },
+    { num: 2161, title: 'Partition Array According to Given Pivot', slug: 'partition-array-according-to-given-pivot', rating: 'medium', en: 'Partition while keeping order', zh: '分割時保持原本順序' },
+    { num: 973, title: 'K Closest Points to Origin', slug: 'k-closest-points-to-origin', rating: 'medium', en: 'Quickselect: recurse into one side only', zh: '快速選擇：只遞迴一邊' }
+  ],
+  heapsort: [
+    { num: 2558, title: 'Take Gifts From the Richest Pile', slug: 'take-gifts-from-the-richest-pile', rating: 'easy', en: 'Extract the max, shrink it, push it back', zh: '取出最大值，縮小後放回' },
+    { num: 1985, title: 'Find the Kth Largest Integer in the Array', slug: 'find-the-kth-largest-integer-in-the-array', rating: 'medium', en: 'A max-heap of big numbers as strings', zh: '用字串大數做最大堆積' },
+    { num: 451, title: 'Sort Characters By Frequency', slug: 'sort-characters-by-frequency', rating: 'medium', en: 'Count, then extract by frequency', zh: '先計數，再依頻率取出' },
+    { num: 912, title: 'Sort an Array', slug: 'sort-an-array', rating: 'medium', en: 'Write heap sort with no extra array', zh: '不用額外陣列寫出堆積排序' }
+  ],
+  exponential: [
+    { num: 278, title: 'First Bad Version', slug: 'first-bad-version', rating: 'easy', en: 'Grow the bound, then binary search', zh: '先放大邊界，再二分搜尋' },
+    { num: 367, title: 'Valid Perfect Square', slug: 'valid-perfect-square', rating: 'easy', en: 'Double until the square passes num', zh: '倍增直到平方超過 num' },
+    { num: 1539, title: 'Kth Missing Positive Number', slug: 'kth-missing-positive-number', rating: 'easy', en: 'Find the window where k missing numbers fit', zh: '找出容得下 k 個缺數的範圍' },
+    { num: 1011, title: 'Capacity To Ship Packages Within D Days', slug: 'capacity-to-ship-packages-within-d-days', rating: 'medium', en: 'Search the answer space, not the array', zh: '搜尋答案空間而非陣列' }
+  ],
+  kruskal: [
+    { num: 684, title: 'Redundant Connection', slug: 'redundant-connection', rating: 'medium', en: 'The edge Kruskal would skip', zh: '就是 Kruskal 會跳過的那條邊' },
+    { num: 1584, title: 'Min Cost to Connect All Points', slug: 'min-cost-to-connect-all-points', rating: 'medium', en: 'Sort every pair, union the cheapest', zh: '排序所有點對，合併最便宜的' },
+    { num: 1319, title: 'Number of Operations to Make Network Connected', slug: 'number-of-operations-to-make-network-connected', rating: 'medium', en: 'Count components with union-find', zh: '用併查集計算連通分量' },
+    { num: 1489, title: 'Find Critical and Pseudo-Critical Edges in Minimum Spanning Tree', slug: 'find-critical-and-pseudo-critical-edges-in-minimum-spanning-tree', rating: 'hard', en: 'Rerun Kruskal with an edge forced or banned', zh: '強制或禁止某條邊再跑一次' }
+  ],
+  prim: [
+    { num: 1584, title: 'Min Cost to Connect All Points', slug: 'min-cost-to-connect-all-points', rating: 'medium', en: 'Grow the tree from one point', zh: '從一個點開始長出樹' },
+    { num: 1631, title: 'Path With Minimum Effort', slug: 'path-with-minimum-effort', rating: 'medium', en: 'Always expand the cheapest frontier edge', zh: '永遠擴展最便宜的邊界邊' },
+    { num: 778, title: 'Swim in Rising Water', slug: 'swim-in-rising-water', rating: 'hard', en: 'Prim-style growth by the lowest level', zh: '以最低水位依 Prim 方式擴展' },
+    { num: 1489, title: 'Find Critical and Pseudo-Critical Edges in Minimum Spanning Tree', slug: 'find-critical-and-pseudo-critical-edges-in-minimum-spanning-tree', rating: 'hard', en: 'Compare tree weights with and without an edge', zh: '比較有無某條邊時的樹權重' }
+  ],
+  edit: [
+    { num: 392, title: 'Is Subsequence', slug: 'is-subsequence', rating: 'easy', en: 'Match letters, skip the rest', zh: '比對字母，略過其餘' },
+    { num: 72, title: 'Edit Distance', slug: 'edit-distance', rating: 'medium', en: 'Exactly the table you just watched', zh: '就是剛才看到的表格' },
+    { num: 97, title: 'Interleaving String', slug: 'interleaving-string', rating: 'medium', en: 'Another two-string table', zh: '另一種雙字串表格' },
+    { num: 115, title: 'Distinct Subsequences', slug: 'distinct-subsequences', rating: 'hard', en: 'Count ways instead of edits', zh: '計算方法數而非編輯數' }
+  ],
+  coin: [
+    { num: 322, title: 'Coin Change', slug: 'coin-change', rating: 'medium', en: 'Exactly the table you just watched', zh: '就是剛才看到的表格' },
+    { num: 518, title: 'Coin Change II', slug: 'coin-change-ii', rating: 'medium', en: 'Count the ways instead of the minimum', zh: '改算方法數而非最少枚數' },
+    { num: 279, title: 'Perfect Squares', slug: 'perfect-squares', rating: 'medium', en: 'The coins are 1, 4, 9, 16, …', zh: '硬幣是 1, 4, 9, 16, …' },
+    { num: 377, title: 'Combination Sum IV', slug: 'combination-sum-iv', rating: 'medium', en: 'Order matters: loop amounts outside', zh: '順序不同算不同：金額放外層' }
+  ],
+  deque: [
+    { num: 641, title: 'Design Circular Deque', slug: 'design-circular-deque', rating: 'medium', en: 'Exactly the ring you just watched', zh: '就是剛才看到的環' },
+    { num: 950, title: 'Reveal Cards In Increasing Order', slug: 'reveal-cards-in-increasing-order', rating: 'medium', en: 'Simulate with pops and pushes at both ends', zh: '用兩端推入彈出來模擬' },
+    { num: 1438, title: 'Longest Continuous Subarray With Absolute Diff Less Than or Equal to Limit', slug: 'longest-continuous-subarray-with-absolute-diff-less-than-or-equal-to-limit', rating: 'medium', en: 'Two monotonic deques for min and max', zh: '用兩個單調雙端佇列記最小與最大' },
+    { num: 239, title: 'Sliding Window Maximum', slug: 'sliding-window-maximum', rating: 'hard', en: 'Pop from the back, expire from the front', zh: '從後端淘汰，從前端過期' }
+  ],
+  trie: [
+    { num: 14, title: 'Longest Common Prefix', slug: 'longest-common-prefix', rating: 'easy', en: 'Walk down while only one child exists', zh: '只有一個子節點時一路往下' },
+    { num: 208, title: 'Implement Trie (Prefix Tree)', slug: 'implement-trie-prefix-tree', rating: 'medium', en: 'Build insert, search and startsWith', zh: '實作 insert、search 與 startsWith' },
+    { num: 211, title: 'Design Add and Search Words Data Structure', slug: 'design-add-and-search-words-data-structure', rating: 'medium', en: 'A \'.\' branches into every child', zh: '\'.\' 會分支到所有子節點' },
+    { num: 212, title: 'Word Search II', slug: 'word-search-ii', rating: 'hard', en: 'Walk the grid and the trie together', zh: '同時走訪網格與字典樹' }
+  ],
+  unionfind: [
+    { num: 1971, title: 'Find if Path Exists in Graph', slug: 'find-if-path-exists-in-graph', rating: 'easy', en: 'Union every edge, then compare roots', zh: '合併每條邊，再比較根' },
+    { num: 547, title: 'Number of Provinces', slug: 'number-of-provinces', rating: 'medium', en: 'Count the roots left', zh: '計算剩下幾個根' },
+    { num: 990, title: 'Satisfiability of Equality Equations', slug: 'satisfiability-of-equality-equations', rating: 'medium', en: 'Union the equalities, then check the rest', zh: '先合併相等式，再檢查不等式' },
+    { num: 721, title: 'Accounts Merge', slug: 'accounts-merge', rating: 'medium', en: 'Union by shared email', zh: '依共同信箱合併' }
   ]
 }

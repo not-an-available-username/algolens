@@ -1,4 +1,4 @@
-export type DPAlgorithm = 'fib' | 'knapsack' | 'lcs'
+export type DPAlgorithm = 'fib' | 'knapsack' | 'lcs' | 'edit' | 'coin'
 
 export type Cell = number | null
 export type DPStep = {
@@ -34,18 +34,38 @@ export const dpPseudocode: Record<DPAlgorithm, string[]> = {
     '    if X[i] == Y[j]: L[i][j] = L[i-1][j-1] + 1',
     '    else: L[i][j] = max(L[i-1][j], L[i][j-1])',
     'return L[m][n]'
+  ],
+  edit: [
+    'D[i][0] = i;  D[0][j] = j',
+    'for i = 1 to m',
+    '  for j = 1 to n',
+    '    if X[i] == Y[j]: D[i][j] = D[i-1][j-1]',
+    '    else: D[i][j] = 1 + min(D[i-1][j],   // delete',
+    '              D[i][j-1], D[i-1][j-1])    // insert, replace',
+    'return D[m][n]'
+  ],
+  coin: [
+    'C[0] = 0;  C[a] = ∞ for every a > 0',
+    'for a = 1 to A',
+    '  for each coin c ≤ a',
+    '    C[a] = min(C[a], C[a - c] + 1)',
+    'return C[A]   (∞ = impossible)'
   ]
 }
 
 export const dpComplexity: Record<DPAlgorithm, { best: string; average: string; worst: string; space: string }> = {
   fib: { best: 'O(n)', average: 'O(n)', worst: 'O(n)', space: 'O(n)' },
   knapsack: { best: 'O(nW)', average: 'O(nW)', worst: 'O(nW)', space: 'O(nW)' },
-  lcs: { best: 'O(mn)', average: 'O(mn)', worst: 'O(mn)', space: 'O(mn)' }
+  lcs: { best: 'O(mn)', average: 'O(mn)', worst: 'O(mn)', space: 'O(mn)' },
+  edit: { best: 'O(mn)', average: 'O(mn)', worst: 'O(mn)', space: 'O(mn)' },
+  coin: { best: 'O(A·k)', average: 'O(A·k)', worst: 'O(A·k)', space: 'O(A)' }
 }
 
 export type Item = { w: number; v: number }
 
-export const DP_LIMITS = { fibMax: 30, items: 8, capacity: 20, str: 12 }
+export const DP_LIMITS = { fibMax: 30, items: 8, capacity: 20, str: 12, amount: 20, coins: 5 }
+export const DEFAULT_COINS = '1, 3, 4'
+export const parseCoins = (text: string) => [...new Set(text.split(/[,\s]+/).map(Number).filter(c => Number.isInteger(c) && c >= 1 && c <= 20))].sort((a, b) => a - b).slice(0, DP_LIMITS.coins)
 export const DEFAULT_ITEMS: Item[] = [{ w: 1, v: 1 }, { w: 3, v: 4 }, { w: 4, v: 5 }, { w: 5, v: 7 }]
 
 export const randomItems = (): Item[] =>
@@ -54,7 +74,7 @@ export const randomItems = (): Item[] =>
 export const randomString = (len: number, alphabet = 'ABCD') =>
   Array.from({ length: len }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('')
 
-export function generateDPSteps(algorithm: DPAlgorithm, opts: { n: number; f0: number; f1: number; items: Item[]; capacity: number; x: string; y: string }): DPStep[] {
+export function generateDPSteps(algorithm: DPAlgorithm, opts: { n: number; f0: number; f1: number; items: Item[]; capacity: number; x: string; y: string; coins?: number[]; amount?: number }): DPStep[] {
   const steps: DPStep[] = []
   let table: Cell[][] = []
   let rowLabels: string[] = [], colLabels: string[] = []
@@ -102,8 +122,53 @@ export function generateDPSteps(algorithm: DPAlgorithm, opts: { n: number; f0: n
     return steps
   }
 
+  if (algorithm === 'coin') {
+    const coins = opts.coins?.length ? opts.coins : [1, 3, 4]
+    const A = Math.max(1, Math.min(DP_LIMITS.amount, Math.floor(opts.amount ?? 6)))
+    table = [Array.from({ length: A + 1 }, (_, a) => (a === 0 ? 0 : null))]
+    rowLabels = ['coins']; colLabels = Array.from({ length: A + 1 }, (_, a) => String(a))
+    const fmt = (v: Cell) => (v === Infinity ? '∞' : String(v))
+    push([0, 0], [], 0, `C[0] = 0: no coins make 0. Coins: ${coins.join(', ')}.`)
+    for (let a = 1; a <= A; a++) {
+      table[0][a] = Infinity
+      push([0, a], [], 1, `Amount ${a}: start at ∞ (not reachable yet).`)
+      for (const c of coins) {
+        if (c > a) break
+        const prev = table[0][a - c]!, cand = prev + 1, cur = table[0][a]!
+        if (cand < cur) {
+          table[0][a] = cand
+          push([0, a], [[0, a - c]], 3, `Use a ${c}: C[${a - c}] + 1 = ${fmt(cand)} < ${fmt(cur)}, so C[${a}] = ${fmt(cand)}.`)
+        } else push([0, a], [[0, a - c]], 3, `Use a ${c}: C[${a - c}] + 1 = ${fmt(cand)}, not better than ${fmt(cur)}.`)
+      }
+    }
+    const r = table[0][A]!
+    push([0, A], [], 4, r === Infinity ? `C[${A}] = ∞: ${A} cannot be made from these coins.` : `Fewest coins for ${A}: ${r}.`)
+    return steps
+  }
+
   const X = (opts.x || 'A').toUpperCase().slice(0, DP_LIMITS.str), Y = (opts.y || 'B').toUpperCase().slice(0, DP_LIMITS.str)
   const m = X.length, n = Y.length
+  if (algorithm === 'edit') {
+    table = Array.from({ length: m + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : null)))
+    rowLabels = ['∅', ...X.split('')]; colLabels = ['∅', ...Y.split('')]
+    push(null, [], 0, 'Turning a prefix into the empty string (or back) takes one edit per letter: first row and column are 0, 1, 2, …')
+    for (let i = 1; i <= m; i++) {
+      push(null, [], 1, `Row ${i}: turn "${X.slice(0, i)}" into each prefix of "${Y}".`)
+      for (let j = 1; j <= n; j++) {
+        if (X[i - 1] === Y[j - 1]) {
+          table[i][j] = table[i - 1][j - 1]
+          push([i, j], [[i - 1, j - 1]], 3, `${X[i - 1]} == ${Y[j - 1]}: no edit needed, copy the diagonal ${table[i][j]}.`)
+        } else {
+          const del = table[i - 1][j]!, ins = table[i][j - 1]!, sub = table[i - 1][j - 1]!
+          table[i][j] = 1 + Math.min(del, ins, sub)
+          const best = sub <= del && sub <= ins ? `replace ${X[i - 1]}→${Y[j - 1]}` : del <= ins ? `delete ${X[i - 1]}` : `insert ${Y[j - 1]}`
+          push([i, j], [[i - 1, j], [i, j - 1], [i - 1, j - 1]], 4, `${X[i - 1]} ≠ ${Y[j - 1]}: 1 + min(delete ${del}, insert ${ins}, replace ${sub}) = ${table[i][j]} (${best}).`)
+        }
+      }
+    }
+    push([m, n], [], 6, `Edit distance from "${X}" to "${Y}" is ${table[m][n]}.`)
+    return steps
+  }
   table = Array.from({ length: m + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => (i === 0 || j === 0 ? 0 : null)))
   rowLabels = ['∅', ...X.split('')]; colLabels = ['∅', ...Y.split('')]
   push(null, [], 0, 'First row and column are 0 (empty prefix).')

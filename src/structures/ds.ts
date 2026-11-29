@@ -2,7 +2,7 @@
 // A module starts from some initial contents, then runs a short program of operations
 // ("push 15, pop, peek"). Every operation records snapshots the visualizer can play back.
 
-export type StructId = 'array' | 'linkedlist' | 'stack' | 'queue' | 'hashtable' | 'bst' | 'heap'
+export type StructId = 'array' | 'linkedlist' | 'stack' | 'queue' | 'deque' | 'hashtable' | 'bst' | 'heap' | 'trie' | 'unionfind'
 export type Item = { id: number; v: string }
 export type Tone = 'hot' | 'cmp' | 'ok' | 'bad' | 'new' | 'path'
 export type Ptr = { label: string; slot?: number; id?: number; tone?: 'hot' | 'cold' }
@@ -18,7 +18,8 @@ export type DSStep = {
   nodes?: LNode[]            // linked list, in display order
   head?: number | null
   buckets?: Item[][]         // hash table
-  tree?: TNode[]             // bst
+  tree?: TNode[]             // bst, trie, union-find forest
+  ends?: number[]            // trie: ids of nodes that end a word
   tones: Record<number, Tone>       // by item id
   slotTones: Record<number, Tone>   // by slot / bucket index
   ptrs: Ptr[]
@@ -28,11 +29,11 @@ export type DSStep = {
   mark: '' | 'op' | 'ok' | 'miss' | 'err'
 }
 
-type ArgKind = 'none' | 'value' | 'index' | 'index value' | 'key'
+type ArgKind = 'none' | 'value' | 'index' | 'index value' | 'key' | 'word' | 'pair'
 export type OpDef = { name: string; arg: ArgKind; aliases?: string[] }
 export type ParsedOp = { name: string; args: string[]; text: string }
 
-export const LIMITS = { array: 10, stack: 8, queue: 6, list: 8, buckets: 7, keys: 14, bst: 15, heap: 15, ops: 24 }
+export const LIMITS = { array: 10, stack: 8, queue: 6, deque: 8, list: 8, buckets: 7, keys: 14, bst: 15, heap: 15, trie: 30, words: 10, uf: 10, ops: 24 }
 
 export const OPS: Record<StructId, OpDef[]> = {
   array: [{ name: 'get', arg: 'index' }, { name: 'set', arg: 'index value' }, { name: 'insert', arg: 'index value' }, { name: 'delete', arg: 'index', aliases: ['remove'] }, { name: 'search', arg: 'value', aliases: ['find'] }],
@@ -41,7 +42,10 @@ export const OPS: Record<StructId, OpDef[]> = {
   queue: [{ name: 'enqueue', arg: 'value', aliases: ['enq', 'push', 'offer'] }, { name: 'dequeue', arg: 'none', aliases: ['deq', 'poll'] }, { name: 'peek', arg: 'none', aliases: ['front'] }],
   hashtable: [{ name: 'put', arg: 'key', aliases: ['insert', 'add'] }, { name: 'get', arg: 'key', aliases: ['find', 'search', 'contains'] }, { name: 'remove', arg: 'key', aliases: ['delete'] }],
   bst: [{ name: 'insert', arg: 'value', aliases: ['add'] }, { name: 'search', arg: 'value', aliases: ['find'] }, { name: 'delete', arg: 'value', aliases: ['remove'] }, { name: 'inorder', arg: 'none', aliases: ['traverse'] }],
-  heap: [{ name: 'insert', arg: 'value', aliases: ['push', 'add'] }, { name: 'extract', arg: 'none', aliases: ['extractmin', 'pop', 'poll'] }, { name: 'peek', arg: 'none', aliases: ['min', 'top'] }]
+  heap: [{ name: 'insert', arg: 'value', aliases: ['push', 'add'] }, { name: 'extract', arg: 'none', aliases: ['extractmin', 'pop', 'poll'] }, { name: 'peek', arg: 'none', aliases: ['min', 'top'] }],
+  deque: [{ name: 'pushfront', arg: 'value', aliases: ['addfirst', 'unshift', 'offerfirst'] }, { name: 'pushback', arg: 'value', aliases: ['addlast', 'push', 'offerlast'] }, { name: 'popfront', arg: 'none', aliases: ['shift', 'pollfirst'] }, { name: 'popback', arg: 'none', aliases: ['pop', 'polllast'] }, { name: 'peekfront', arg: 'none', aliases: ['front', 'first'] }, { name: 'peekback', arg: 'none', aliases: ['back', 'last'] }],
+  trie: [{ name: 'insert', arg: 'word', aliases: ['add'] }, { name: 'search', arg: 'word', aliases: ['find', 'contains'] }, { name: 'prefix', arg: 'word', aliases: ['startswith', 'starts'] }, { name: 'remove', arg: 'word', aliases: ['delete'] }],
+  unionfind: [{ name: 'union', arg: 'pair', aliases: ['merge', 'join'] }, { name: 'find', arg: 'value', aliases: ['root'] }, { name: 'connected', arg: 'pair', aliases: ['same', 'issame'] }]
 }
 
 export const DEFAULTS: Record<StructId, { init: string; program: string }> = {
@@ -51,7 +55,10 @@ export const DEFAULTS: Record<StructId, { init: string; program: string }> = {
   queue: { init: '5, 9, 2', program: 'enqueue 7, dequeue, enqueue 1, enqueue 8, dequeue, enqueue 3, enqueue 6, enqueue 4' },
   hashtable: { init: 'apple, kiwi, plum, fig', program: 'put lime, put pear, get fig, get mango, remove kiwi' },
   bst: { init: '50, 30, 70, 20, 40, 60, 80', program: 'insert 35, search 60, delete 30, delete 50, inorder' },
-  heap: { init: '5, 9, 7, 12, 10', program: 'insert 3, peek, extract, extract, insert 8' }
+  heap: { init: '5, 9, 7, 12, 10', program: 'insert 3, peek, extract, extract, insert 8' },
+  deque: { init: '5, 9', program: 'pushback 7, pushfront 3, pushfront 1, popback, peekfront, popfront, pushback 4, peekback' },
+  trie: { init: 'car, cat, cart, dog', program: 'insert care, search cat, search ca, prefix ca, insert do, remove cart' },
+  unionfind: { init: '8', program: 'union 0 1, union 2 3, union 1 3, union 4 5, find 3, connected 0 2, connected 0 4, union 5 6, union 6 3, find 6' }
 }
 
 export const PSEUDOCODE: Record<StructId, string[]> = {
@@ -148,20 +155,64 @@ export const PSEUDOCODE: Record<StructId, string[]> = {
     'return min',
     '// peek()',
     'return a[0]'
+  ],
+  deque: [
+    '// pushFront(x)',
+    'if size == capacity: error "full"',
+    'front = (front - 1) mod cap;  a[front] = x;  size++',
+    '// pushBack(x)',
+    'if size == capacity: error "full"',
+    'a[(front + size) mod cap] = x;  size++',
+    '// popFront()',
+    'if size == 0: error "empty"',
+    'x = a[front];  front = (front + 1) mod cap;  size--',
+    '// popBack()',
+    'if size == 0: error "empty"',
+    'x = a[(front + size - 1) mod cap];  size--',
+    '// peekFront() · peekBack()',
+    'return a[front]   ·   a[(front + size - 1) mod cap]'
+  ],
+  trie: [
+    '// insert(word)',
+    'node = root',
+    'for ch in word: if node has no child ch: create it',
+    '    node = node.child[ch]',
+    'node.isEnd = true',
+    '// search(word) · prefix(p)',
+    'node = root;  for ch: node = node.child[ch], or fail',
+    'search → node.isEnd    ·    prefix → true',
+    '// remove(word)',
+    'walk to the last letter;  node.isEnd = false',
+    'prune childless nodes that do not end a word'
+  ],
+  unionfind: [
+    '// find(x)',
+    'while parent[x] != x: x = parent[x]',
+    'point every node on the path straight at the root',
+    'return root',
+    '// union(a, b)',
+    'ra = find(a);  rb = find(b);  if ra == rb: return',
+    'hang the lower-rank root under the higher one',
+    '// connected(a, b)',
+    'return find(a) == find(b)'
   ]
 }
 
 export const STAT_LABELS: Record<StructId, [string, string]> = {
   array: ['READS', 'SHIFTS'], linkedlist: ['VISITS', 'RELINKS'], stack: ['PUSHES', 'POPS'], queue: ['ENQUEUED', 'DEQUEUED'],
-  hashtable: ['HASHES', 'PROBES'], bst: ['COMPARES', 'HEIGHT'], heap: ['COMPARES', 'SWAPS']
+  hashtable: ['HASHES', 'PROBES'], bst: ['COMPARES', 'HEIGHT'], heap: ['COMPARES', 'SWAPS'],
+  deque: ['PUSHES', 'POPS'], trie: ['VISITS', 'NEW NODES'], unionfind: ['HOPS', 'UNIONS']
 }
 
 // ---------------- parsing ----------------
 const isNum = (s: string) => /^-?\d{1,3}$/.test(s)
 const isKey = (s: string) => /^[A-Za-z0-9_-]{1,10}$/.test(s)
+export const isWord = (s: string) => /^[A-Za-z]{1,8}$/.test(s)
 
 export function parseValues(id: StructId, text: string): string[] {
-  return text.split(/[,\s]+/).map(s => s.trim()).filter(s => id === 'hashtable' ? isKey(s) : isNum(s))
+  const all = text.split(/[,\s]+/).map(s => s.trim())
+  if (id === 'trie') return all.filter(isWord).map(w => w.toLowerCase())
+  return all.filter(s => id === 'hashtable' ? isKey(s) : isNum(s))
 }
 
 export function parseProgram(id: StructId, text: string): { ops: ParsedOp[]; errors: string[] } {
@@ -173,10 +224,10 @@ export function parseProgram(id: StructId, text: string): { ops: ParsedOp[]; err
     const def = OPS[id].find(o => o.name === word || o.aliases?.includes(word))
     if (!def) { errors.push(`unknown operation "${parts[0]}"`); continue }
     const args = parts.slice(1)
-    const need = def.arg === 'none' ? 0 : def.arg === 'index value' ? 2 : 1
+    const need = def.arg === 'none' ? 0 : def.arg === 'index value' || def.arg === 'pair' ? 2 : 1
     if (args.length < need) { errors.push(`${def.name} needs ${def.arg}`); continue }
-    const use = args.slice(0, need)
-    if (def.arg === 'key' ? !isKey(use[0]) : use.some(a => !isNum(a))) { errors.push(`bad argument in "${raw.trim()}"`); continue }
+    const use = args.slice(0, need).map(a => def.arg === 'word' ? a.toLowerCase() : a)
+    if (def.arg === 'key' ? !isKey(use[0]) : def.arg === 'word' ? !isWord(use[0]) : use.some(a => !isNum(a))) { errors.push(`bad argument in "${raw.trim()}"`); continue }
     if (ops.length >= LIMITS.ops) { errors.push(`only the first ${LIMITS.ops} operations run`); break }
     ops.push({ name: def.name, args: use, text: [def.name, ...use].join(' ') })
   }
@@ -214,7 +265,7 @@ export function generateDSSteps(id: StructId, initText: string, programText: str
   nextId = 1
   const init = parseValues(id, initText)
   const { ops } = parseProgram(id, programText)
-  const gen = { array: genArray, linkedlist: genList, stack: genStack, queue: genQueue, hashtable: genHash, bst: genBST, heap: genHeap }[id]
+  const gen = { array: genArray, linkedlist: genList, stack: genStack, queue: genQueue, deque: genDeque, hashtable: genHash, bst: genBST, heap: genHeap, trie: genTrie, unionfind: genUnionFind }[id]
   return gen(init, ops)
 }
 
@@ -710,6 +761,262 @@ export function randomInit(id: StructId): string {
     const words = ['apple', 'kiwi', 'plum', 'fig', 'lime', 'pear', 'mango', 'grape', 'peach', 'lemon', 'melon', 'date', 'cherry', 'guava']
     return words.sort(() => Math.random() - .5).slice(0, r(3, 6)).join(', ')
   }
+  if (id === 'trie') {
+    const words = ['car', 'cart', 'care', 'cat', 'dog', 'dot', 'do', 'tea', 'ten', 'to', 'tree', 'trie', 'try', 'sun', 'sung', 'sum']
+    return words.sort(() => Math.random() - .5).slice(0, r(3, 6)).join(', ')
+  }
+  if (id === 'unionfind') return String(r(6, 10))
   if (id === 'bst') return [...new Set(Array.from({ length: r(5, 9) }, () => r(1, 99)))].join(', ')
-  return nums({ array: r(4, 7), linkedlist: r(3, 5), stack: r(1, 4), queue: r(1, 4), heap: r(4, 7) }[id])
+  return nums({ array: r(4, 7), linkedlist: r(3, 5), stack: r(1, 4), queue: r(1, 4), deque: r(1, 4), heap: r(4, 7) }[id as 'array'])
+}
+
+// ---------------- deque (ring buffer, open at both ends) ----------------
+function genDeque(init: string[], ops: ParsedOp[]) {
+  const cap = LIMITS.deque
+  const a: (Item | null)[] = Array.from({ length: cap }, (_, i) => i < init.length ? item(init[i]) : null)
+  let size = Math.min(init.length, cap), front = 0
+  const back = () => (front + size - 1 + cap) % cap
+  const R = recorder(() => ({ slots: [...a] }), () => [['front', String(front)], ['back', size ? String(back()) : '—'], ['size', String(size)]])
+  const ptrs = (hot?: 'front' | 'back'): Ptr[] => {
+    if (size === 0) return [{ label: 'front', slot: front, tone: 'cold' }]
+    if (front === back()) return [{ label: 'front=back', slot: front, tone: hot ? 'hot' : 'cold' }]
+    return [{ label: 'front', slot: front, tone: hot === 'front' ? 'hot' : 'cold' }, { label: 'back', slot: back(), tone: hot === 'back' ? 'hot' : undefined }]
+  }
+  R.snap(-1, `Deque loaded: ${size} items in a ring of ${cap} slots. Items can join or leave at either end in O(1).`, { ptrs: ptrs() })
+  ops.forEach((o, k) => {
+    R.begin(k, o.text)
+    if (o.name === 'pushfront' || o.name === 'pushback') {
+      const x = o.args[0], atFront = o.name === 'pushfront'
+      R.snap(atFront ? 1 : 4, `Is the ring full? size = ${size}, capacity = ${cap}.`, { ptrs: ptrs(), vars: [['x', x]] })
+      if (size === cap) { R.snap(atFront ? 1 : 4, `The deque is full, ${x} cannot join.`, { mark: 'err', ptrs: ptrs(atFront ? 'front' : 'back') }); return }
+      let slot: number, note: string
+      if (atFront) {
+        const wrapped = front === 0
+        front = (front - 1 + cap) % cap; slot = front
+        note = wrapped ? `front steps back from slot 0 and wraps around to slot ${slot}.` : `front steps back to slot ${slot}.`
+      } else {
+        slot = (front + size) % cap
+        note = front + size === cap ? `The slot after the back is past the end, so it wraps to slot 0.` : `It goes right behind the back, in slot ${slot}.`
+      }
+      a[slot] = item(x); size++; R.stat[0]++
+      R.snap(atFront ? 2 : 5, `${note} Write ${x}. Nothing else moved: O(1).`, { tones: { [a[slot]!.id]: 'new' }, ptrs: ptrs(atFront ? 'front' : 'back'), mark: 'ok', vars: [['x', x]] })
+    } else if (o.name === 'popfront' || o.name === 'popback') {
+      const atFront = o.name === 'popfront'
+      R.snap(atFront ? 7 : 10, `Is the deque empty? size = ${size}.`, { ptrs: ptrs() })
+      if (size === 0) { R.snap(atFront ? 7 : 10, `The deque is empty, nothing to pop.`, { mark: 'err' }); return }
+      const slot = atFront ? front : back(), x = a[slot]!
+      R.snap(atFront ? 8 : 11, `Take ${x.v} from the ${atFront ? 'front' : 'back'} (slot ${slot}).`, { tones: { [x.id]: 'bad' }, ptrs: ptrs(atFront ? 'front' : 'back'), vars: [['x', x.v]] })
+      a[slot] = null
+      if (atFront) front = (front + 1) % cap
+      size--; R.stat[1]++
+      R.snap(atFront ? 8 : 11, `${atFront ? `front moves to slot ${front}` : 'size shrinks, so back moves one slot left'}. Return ${x.v}.`, { ptrs: ptrs(atFront ? 'front' : 'back'), mark: 'ok', vars: [['return', x.v]] })
+    } else {
+      const atFront = o.name === 'peekfront'
+      if (size === 0) { R.snap(13, `The deque is empty.`, { mark: 'err' }); return }
+      const x = a[atFront ? front : back()]!
+      R.snap(13, `${o.name} → ${x.v}. Looks without removing.`, { tones: { [x.id]: 'ok' }, ptrs: ptrs(atFront ? 'front' : 'back'), mark: 'ok', vars: [['return', x.v]] })
+    }
+  })
+  R.begin(ops.length, 'done')
+  R.snap(-1, `Program finished: ${ops.length} operations.`, { mark: '', ptrs: ptrs() })
+  return R.steps
+}
+
+// ---------------- trie (prefix tree) ----------------
+type TrieNode = { id: number; ch: string; kids: Map<string, number>; end: boolean; parent: number | null }
+
+function genTrie(init: string[], ops: ParsedOp[]) {
+  const map = new Map<number, TrieNode>()
+  const root = item('·').id
+  map.set(root, { id: root, ch: '·', kids: new Map(), end: false, parent: null })
+  const nd = (id: number) => map.get(id)!
+  const sortedKids = (id: number) => [...nd(id).kids.keys()].sort().map(c => nd(id).kids.get(c)!)
+  const wordsUnder = (id: number, pre: string): string[] => [...(nd(id).end ? [pre] : []), ...sortedKids(id).flatMap(k => wordsUnder(k, pre + nd(k).ch))]
+  const endsUnder = (id: number): number[] => [...(nd(id).end ? [id] : []), ...sortedKids(id).flatMap(endsUnder)]
+  const words = () => wordsUnder(root, '')
+  const layout = (): TNode[] => {
+    const leaves = (id: number): number => nd(id).kids.size ? sortedKids(id).reduce((s, k) => s + leaves(k), 0) : 1
+    const total = leaves(root), out: TNode[] = []
+    let cursor = 0
+    const place = (id: number, depth: number): number => {
+      const kids = sortedKids(id)
+      let x: number
+      if (!kids.length) { x = (cursor + .5) / total; cursor++ }
+      else { const xs = kids.map(k => place(k, depth + 1)); x = (xs[0] + xs[xs.length - 1]) / 2 }
+      out.push({ id, v: nd(id).ch, x, depth, parent: nd(id).parent })
+      return x
+    }
+    place(root, 0)
+    return out
+  }
+  const insertQuiet = (w: string) => {
+    if (words().length >= LIMITS.words) return
+    let cur = root, need = 0
+    for (const c of w) { if (need || !nd(cur).kids.has(c)) need++; else cur = nd(cur).kids.get(c)! }
+    if (map.size - 1 + need > LIMITS.trie) return
+    cur = root
+    for (const c of w) {
+      if (!nd(cur).kids.has(c)) { const id = item(c).id; map.set(id, { id, ch: c, kids: new Map(), end: false, parent: cur }); nd(cur).kids.set(c, id) }
+      cur = nd(cur).kids.get(c)!
+    }
+    nd(cur).end = true
+  }
+  init.forEach(insertQuiet)
+  const R = recorder(() => ({ tree: layout(), ends: [...map.values()].filter(n => n.end).map(n => n.id) }), () => [['words', String(words().length)], ['nodes', String(map.size - 1)]])
+  const cursorNote = (w: string, i: number) => i < 0 ? w : i >= w.length ? `${w} ✓` : `${w.slice(0, i)}[${w[i]}]${w.slice(i + 1)}`
+  const pathTones = (path: number[]): Record<number, Tone> => Object.fromEntries(path.filter(p => p !== root).map(p => [p, 'path' as Tone]))
+  R.snap(-1, `Trie loaded with ${words().length} words: ${words().join(', ') || '(none)'}. Words that start the same share one path from the root.`)
+
+  // Follow w letter by letter. Returns the last node reached, or null with the failing index.
+  const walk = (w: string, line: number) => {
+    let cur = root
+    const path = [root]
+    R.snap(line, `Start at the root.`, { ptrs: [{ label: 'node', id: root, tone: 'hot' }], float: { v: w, note: cursorNote(w, 0) }, vars: [['word', w]] })
+    for (let i = 0; i < w.length; i++) {
+      const c = w[i]
+      if (!nd(cur).kids.has(c)) return { node: null as number | null, path, fail: i }
+      cur = nd(cur).kids.get(c)!; path.push(cur); R.stat[0]++
+      R.snap(line, `Follow '${c}'.`, { tones: { ...pathTones(path.slice(0, -1)), [cur]: 'hot' }, ptrs: [{ label: 'node', id: cur, tone: 'hot' }], float: { v: w, note: cursorNote(w, i) }, vars: [['word', w], ['ch', c]] })
+    }
+    return { node: cur as number | null, path, fail: -1 }
+  }
+
+  ops.forEach((o, k) => {
+    R.begin(k, o.text)
+    const w = o.args[0]
+    if (o.name === 'insert') {
+      const exists = (() => { let c = root; for (const ch of w) { if (!nd(c).kids.has(ch)) return false; c = nd(c).kids.get(ch)! } return nd(c).end })()
+      if (!exists && words().length >= LIMITS.words) { R.snap(1, `This demo trie holds at most ${LIMITS.words} words.`, { mark: 'err' }); return }
+      let cur = root, created = 0
+      const path = [root]
+      R.snap(1, `Start at the root.`, { ptrs: [{ label: 'node', id: root, tone: 'hot' }], float: { v: w, note: cursorNote(w, 0) }, vars: [['word', w]] })
+      for (let i = 0; i < w.length; i++) {
+        const c = w[i]
+        if (nd(cur).kids.has(c)) {
+          cur = nd(cur).kids.get(c)!; path.push(cur); R.stat[0]++
+          R.snap(3, `'${c}' is already there — follow it. The prefix "${w.slice(0, i + 1)}" is shared.`, { tones: { ...pathTones(path.slice(0, -1)), [cur]: 'hot' }, ptrs: [{ label: 'node', id: cur, tone: 'hot' }], float: { v: w, note: cursorNote(w, i) }, vars: [['word', w], ['ch', c]] })
+        } else {
+          if (map.size - 1 >= LIMITS.trie) { R.snap(2, `This demo trie holds at most ${LIMITS.trie} letters.`, { mark: 'err' }); return }
+          const id = item(c).id
+          map.set(id, { id, ch: c, kids: new Map(), end: false, parent: cur }); nd(cur).kids.set(c, id)
+          const under = i ? `"${w.slice(0, i)}"` : 'the root'
+          cur = id; path.push(cur); created++; R.stat[1]++
+          R.snap(2, `No '${c}' under ${under}: create a new node.`, { tones: { ...pathTones(path.slice(0, -1)), [cur]: 'new' }, ptrs: [{ label: 'node', id: cur, tone: 'hot' }], float: { v: w, note: cursorNote(w, i) }, vars: [['word', w], ['ch', c]] })
+        }
+      }
+      if (nd(cur).end) { R.snap(4, `"${w}" was already stored. Nothing new.`, { tones: { ...pathTones(path), [cur]: 'ok' }, mark: 'ok', float: { v: w, note: cursorNote(w, w.length) } }); return }
+      nd(cur).end = true
+      R.snap(4, `Mark the last node as a word end. "${w}" needed ${created} new node${created === 1 ? '' : 's'}; ${w.length - created} letter${w.length - created === 1 ? ' was' : 's were'} shared.`, { tones: { ...pathTones(path), [cur]: 'ok' }, ptrs: [{ label: 'end', id: cur, tone: 'hot' }], mark: 'ok', float: { v: w, note: cursorNote(w, w.length) }, vars: [['word', w]] })
+    } else if (o.name === 'search' || o.name === 'prefix') {
+      const r = walk(w, 6)
+      if (r.node === null) {
+        R.snap(6, `No '${w[r.fail]}' after "${w.slice(0, r.fail) || 'root'}": ${o.name === 'search' ? `"${w}" is not stored` : `no word starts with "${w}"`}.`, { tones: pathTones(r.path), mark: 'miss', float: { v: w, note: cursorNote(w, r.fail) }, vars: [['word', w], ['return', 'false']] })
+        return
+      }
+      if (o.name === 'search') {
+        if (nd(r.node).end) R.snap(7, `The last node is a word end → "${w}" found in ${w.length} steps, however many words are stored.`, { tones: { ...pathTones(r.path), [r.node]: 'ok' }, mark: 'ok', float: { v: w, note: cursorNote(w, w.length) }, vars: [['word', w], ['return', 'true']] })
+        else R.snap(7, `The path exists, but its last node is not a word end: "${w}" is only a prefix here.`, { tones: { ...pathTones(r.path), [r.node]: 'cmp' }, mark: 'miss', float: { v: w, note: cursorNote(w, w.length) }, vars: [['word', w], ['return', 'false']] })
+      } else {
+        const found = wordsUnder(r.node, w)
+        R.snap(7, `Prefix "${w}" exists. Words below it: ${found.join(', ')}.`, { tones: { ...pathTones(r.path), ...Object.fromEntries(endsUnder(r.node).map(e => [e, 'ok' as Tone])), [r.node]: 'hot' }, mark: 'ok', float: { v: w, note: cursorNote(w, w.length) }, vars: [['prefix', w], ['matches', String(found.length)]] })
+      }
+    } else {
+      const r = walk(w, 9)
+      if (r.node === null || !nd(r.node).end) {
+        R.snap(9, r.node === null ? `"${w}" is not in the trie, nothing removed.` : `"${w}" is only a prefix, not a stored word. Nothing removed.`, { tones: pathTones(r.path), mark: 'miss' })
+        return
+      }
+      nd(r.node).end = false
+      R.snap(9, `Clear the word-end mark on the last node.`, { tones: { ...pathTones(r.path), [r.node]: 'bad' }, ptrs: [{ label: 'node', id: r.node, tone: 'hot' }] })
+      let c = r.node, pruned = 0
+      while (c !== root && nd(c).kids.size === 0 && !nd(c).end) {
+        R.snap(10, `'${nd(c).ch}' has no children and ends no word: prune it.`, { tones: { [c]: 'bad' }, ptrs: [{ label: 'node', id: c, tone: 'hot' }] })
+        const p = nd(c).parent!
+        nd(p).kids.delete(nd(c).ch); map.delete(c); c = p; pruned++
+      }
+      R.snap(10, pruned ? `"${w}" removed and ${pruned} node${pruned === 1 ? '' : 's'} pruned. The letters still used by other words stay.` : `"${w}" removed. Every node is still used by another word, so nothing was pruned.`, { mark: 'ok' })
+    }
+  })
+  R.begin(ops.length, 'done')
+  R.snap(-1, `Program finished: ${ops.length} operations. Stored: ${words().join(', ') || '(none)'}.`, { mark: '' })
+  return R.steps
+}
+
+// ---------------- union-find (disjoint sets) ----------------
+function genUnionFind(init: string[], ops: ParsedOp[]) {
+  const n = Math.max(2, Math.min(LIMITS.uf, init.length ? Math.abs(num(init[0])) : 8))
+  const ids = Array.from({ length: n }, (_, i) => item(String(i)).id)
+  const SLOT = 100   // ids for the parent[] cells, kept apart from the tree nodes
+  const parent = Array.from({ length: n }, (_, i) => i), rank: number[] = new Array(n).fill(0)
+  const sets = () => parent.filter((p, i) => p === i).length
+  const layout = (): TNode[] => {
+    const kids: number[][] = Array.from({ length: n }, () => [])
+    parent.forEach((p, i) => { if (p !== i) kids[p].push(i) })
+    const leaves = (i: number): number => kids[i].length ? kids[i].reduce((s, c) => s + leaves(c), 0) : 1
+    const roots = parent.flatMap((p, i) => p === i ? [i] : [])
+    const total = roots.reduce((s, r) => s + leaves(r), 0), out: TNode[] = []
+    let cursor = 0
+    const place = (i: number, depth: number): number => {
+      let x: number
+      if (!kids[i].length) { x = (cursor + .5) / total; cursor++ }
+      else { const xs = kids[i].map(c => place(c, depth + 1)); x = (xs[0] + xs[xs.length - 1]) / 2 }
+      out.push({ id: ids[i], v: String(i), x, depth, parent: parent[i] === i ? null : ids[parent[i]] })
+      return x
+    }
+    roots.forEach(r => place(r, 0))
+    return out
+  }
+  const R = recorder(() => ({ tree: layout(), slots: parent.map((p, i) => ({ id: SLOT + i, v: String(p) })) }), () => [['n', String(n)], ['sets', String(sets())]])
+  // Tone an element in both views: its tree node and its parent[] cell.
+  const tn = (list: [number, Tone][]): Record<number, Tone> => Object.fromEntries(list.flatMap(([i, t]) => [[ids[i], t], [SLOT + i, t]]))
+  const on = (path: number[], tone: Tone) => path.map(p => [p, tone] as [number, Tone])
+  R.snap(-1, `${n} elements, each in its own set: parent[i] = i, so every element is its own root.`)
+
+  const find = (x: number, who: string) => {
+    let c = x
+    const path = [x]
+    R.snap(1, `${who}: start at ${x}.`, { tones: tn([[x, 'hot']]), ptrs: [{ label: 'x', id: ids[x], tone: 'hot' }], vars: [['x', String(x)]] })
+    while (parent[c] !== c) {
+      const from = c
+      c = parent[c]; path.push(c); R.stat[0]++
+      R.snap(1, `parent[${from}] = ${c}: move up to ${c}.`, { tones: tn([...on(path.slice(0, -1), 'path'), [c, 'hot']]), ptrs: [{ label: 'x', id: ids[c], tone: 'hot' }], vars: [['x', String(c)]] })
+    }
+    R.snap(3, `parent[${c}] = ${c}, so ${c} is the root${path.length > 1 ? ` (${path.length - 1} hop${path.length > 2 ? 's' : ''})` : ''}.`, { tones: tn([...on(path.slice(0, -1), 'path'), [c, 'ok']]), ptrs: [{ label: 'root', id: ids[c], tone: 'hot' }], vars: [['root', String(c)]] })
+    const fix = path.slice(0, -1).filter(p => parent[p] !== c)
+    if (fix.length) {
+      fix.forEach(p => { parent[p] = c })
+      R.snap(2, `Path compression: ${fix.join(', ')} now point${fix.length === 1 ? 's' : ''} straight at ${c}, so the next find from there takes one hop.`, { tones: tn([...on(fix, 'new'), [c, 'ok']]), ptrs: [{ label: 'root', id: ids[c] }], vars: [['root', String(c)]] })
+    }
+    return c
+  }
+
+  ops.forEach((o, k) => {
+    R.begin(k, o.text)
+    const args = o.args.map(num)
+    const badArg = args.find(v => v < 0 || v >= n)
+    if (badArg !== undefined) { R.snap(o.name === 'union' ? 5 : o.name === 'find' ? 1 : 8, `${badArg} is not an element (valid: 0..${n - 1}).`, { mark: 'err' }); return }
+    if (o.name === 'find') {
+      const r = find(args[0], `find(${args[0]})`)
+      R.snap(3, `find(${args[0]}) = ${r}. Every element in this set reports the same root.`, { tones: tn([[r, 'ok']]), mark: 'ok', vars: [['return', String(r)]] })
+    } else if (o.name === 'union') {
+      const [a, b] = args
+      const ra = find(a, `find(${a})`), rb = find(b, `find(${b})`)
+      if (ra === rb) { R.snap(5, `Both roots are ${ra}: ${a} and ${b} are already in the same set.`, { tones: tn([[ra, 'ok']]), mark: 'ok', vars: [['ra', String(ra)], ['rb', String(rb)]] }); return }
+      const [hi, lo] = rank[ra] >= rank[rb] ? [ra, rb] : [rb, ra]
+      const tie = rank[ra] === rank[rb]
+      R.snap(5, `Roots differ: ${ra} (rank ${rank[ra]}) and ${rb} (rank ${rank[rb]}).`, { tones: tn([[ra, 'cmp'], [rb, 'cmp']]), vars: [['ra', String(ra)], ['rb', String(rb)]] })
+      parent[lo] = hi
+      if (tie) rank[hi]++
+      R.stat[1]++
+      R.snap(6, `Hang ${lo} under ${hi}${tie ? ` (equal ranks, so ${hi}'s rank grows to ${rank[hi]})` : ': the taller tree keeps its root, so trees stay shallow'}. ${sets()} set${sets() === 1 ? '' : 's'} left.`, { tones: tn([[lo, 'new'], [hi, 'ok']]), ptrs: [{ label: 'root', id: ids[hi], tone: 'hot' }], mark: 'ok', vars: [['parent[' + lo + ']', String(hi)]] })
+    } else {
+      const [a, b] = args
+      const ra = find(a, `find(${a})`), rb = find(b, `find(${b})`)
+      const same = ra === rb
+      R.snap(8, same ? `connected(${a}, ${b}) → true: both have root ${ra}.` : `connected(${a}, ${b}) → false: roots ${ra} and ${rb} differ.`, { tones: tn(same ? [[ra, 'ok']] : [[ra, 'cmp'], [rb, 'cmp']]), mark: same ? 'ok' : 'miss', vars: [['return', String(same)]] })
+    }
+  })
+  R.begin(ops.length, 'done')
+  R.snap(-1, `Program finished: ${ops.length} operations. ${sets()} set${sets() === 1 ? '' : 's'} remain.`, { mark: '' })
+  return R.steps
 }

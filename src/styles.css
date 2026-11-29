@@ -1549,3 +1549,54 @@ button.log-line:hover{color:var(--green);background:rgba(165,230,109,.05)}
 @media(max-width:620px){.ds-sslot .ds-well{height:28px}.ds-stack{gap:3px}.ds-bucket{min-height:34px}}
 .light-theme .ds-cell.t-hot,.light-theme .ds-cell.t-new{background:radial-gradient(circle,rgba(47,106,29,.38) 1.5px,transparent 2px) center/6px 6px,#e3eed9;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
 .light-theme .ds-cell.t-ok{background:radial-gradient(circle,rgba(47,106,29,.32) 1.4px,transparent 1.9px) center/6px 6px,#eef5e8}
+
+/* ===== v16: trie, union-find, under-the-hood panel ===== */
+.ds-endring{fill:none;stroke:currentColor;stroke-width:1.5;color:#c6ff94;opacity:.9}
+.ds-node.t-bad .ds-endring{color:#f08a6c}
+.ds-row-label{position:absolute;left:0;top:-2px;font-size:12px;letter-spacing:.06em;color:#8fa58a}
+.ds-stage-unionfind .ds-slots.compact{margin-top:16px}
+.light-theme .ds-endring{color:#2f6a1d}
+.light-theme .ds-row-label{color:#77776a}
+
+.hood-panel{margin-top:14px}
+.hood-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px 0}
+.hood-op{font-size:15px;color:#c6ff94;min-height:22px}
+.hood-op .log-p{color:#6f8a69;margin-right:4px}
+.hood-op .muted{color:#6f8a69}
+.hood-mode{display:flex;align-items:center;gap:6px;font-size:12px;color:#8fa58a}
+.hood-mode button{height:30px;padding:0 12px;border:1px solid #60785b;background:#101713;color:#d1ddcc;font:inherit;font-size:13px;cursor:pointer;transition:background .18s,color .18s,border-color .18s}
+.hood-mode button:hover{border-color:var(--green);color:var(--green)}
+.hood-mode button.picked{background:var(--green);border-color:var(--green);color:#0b1209}
+.hood-row{display:flex;align-items:flex-end;gap:6px;padding:14px;overflow-x:auto;min-height:104px;scrollbar-width:thin}
+.hood-end{flex:none;align-self:center;font-size:12px;color:#6f8a69;white-space:nowrap;padding:0 4px;margin-top:20px}
+.hood-slot{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:48px}
+.hood-tag{min-height:18px;font-size:12px;color:#c6ff94;white-space:nowrap}
+.hood-name{font-size:12px;color:#8fa58a}
+.hood-cell{width:auto;min-width:48px;height:44px;padding:0 10px;flex-direction:column;line-height:1.05;border:1px solid rgba(165,230,109,.45);background:radial-gradient(circle,rgba(165,230,109,.28) 1.2px,transparent 1.7px) center/6px 6px,rgba(6,13,8,.75)}
+.hood-cell small{font-size:11px;color:#a9c99a}
+.hood-cell.is-root{border:2px solid var(--green)}
+.hood-callstack .hood-cell{font-size:14px}
+.hood-empty{align-self:center;color:#6f8a69;font-size:14px;margin-top:20px}
+.hood-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0 14px 12px;font-size:13px;color:#8fa58a}
+.hood-note{flex:1 1 260px}
+.hood-link{flex:none;height:32px;padding:0 12px;border:1px solid var(--green);background:rgba(165,230,109,.08);color:#c6ff94;font:inherit;font-size:13px;letter-spacing:.04em;cursor:pointer;transition:background .18s,color .18s}
+.hood-link:hover{background:var(--green);color:#0b1209}
+.light-theme .hood-op{color:#2f6a1d}
+.light-theme .hood-op .log-p,.light-theme .hood-op .muted,.light-theme .hood-end,.light-theme .hood-empty,.light-theme .hood-name{color:#8a897c}
+.light-theme .hood-mode,.light-theme .hood-foot{color:#6b6c5f}
+.light-theme .hood-mode button{background:#fff;color:#2c2d27;border-color:var(--line2)}
+.light-theme .hood-mode button.picked{background:#2f6a1d;border-color:#2f6a1d;color:#fff}
+.light-theme .hood-tag{color:#2f6a1d}
+.light-theme .hood-cell small{color:#5f7a52}
+.light-theme .hood-cell.is-root{border-color:#2f6a1d}
+.light-theme .hood-link{color:#2f6a1d;border-color:#2f6a1d;background:#eef5e8}
+.light-theme .hood-link:hover{background:#2f6a1d;color:#fff}
+@media (max-width:620px){
+  .hood-top{padding:10px 10px 0}
+  .hood-panel .panel-heading .panel-tag{display:none}
+  .hood-row{padding:12px 10px}
+  .hood-foot{padding:0 10px 12px}
+  .hood-mode button,.hood-link{min-height:44px}
+  .hood-cell{min-width:42px;padding:0 6px}
+  .hood-slot{min-width:42px}
+}
